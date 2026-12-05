@@ -122,7 +122,12 @@ async fn stdout_eof_while_child_lives_fails_promptly_and_terminates() {
             .unwrap(),
         Error::Eof
     );
-    assert_eq!(command.await.unwrap(), Err(Error::Eof));
+    // The fixture received the command, but its reply never arrived. EOF is
+    // still the owner's terminal cause, not a definitive command outcome.
+    assert_eq!(
+        command.await.unwrap(),
+        Err(Error::OutcomeUnknown(Error::Eof.to_string()))
+    );
     p.close().await;
     assert_eq!(p.terminal_reason(), Some(Error::Eof));
     assert!(p.process_exit().is_some());
