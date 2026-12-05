@@ -70,12 +70,17 @@ async fn timeout_late_response_and_no_auto_retry() {
     let (c, mut events, o, mut r, mut w) = setup(Config::default());
     let a = c.clone();
     let t = tokio::spawn(async move {
-        a.command_with_timeout(Command::Abort, Duration::from_millis(20))
-            .await
+        a.command(
+            Command::Abort,
+            pi_rpc::CallOptions {
+                timeout: Some(Duration::from_millis(20)),
+            },
+        )
+        .await
     });
     let v = next(&mut r).await;
     tokio::time::advance(Duration::from_millis(21)).await;
-    assert_eq!(t.await.unwrap(), Err(Error::Timeout));
+    assert!(matches!(t.await.unwrap(), Err(Error::OutcomeUnknown(_))));
     reply(&mut w, &v, None).await;
     send(&mut w, json!({"type":"agent_settled","aborted":false})).await;
     assert_eq!(
@@ -149,7 +154,11 @@ async fn prompt_acceptance_and_cancelled_session_results() {
         Command::Clone,
     ] {
         let a = c.clone();
-        let t = tokio::spawn(async move { a.typed::<SessionChange>(cmd).await });
+        let t = tokio::spawn(async move {
+            a.command(cmd, Default::default())
+                .await?
+                .decode::<SessionChange>()
+        });
         let v = next(&mut r).await;
         reply(&mut w, &v, Some(json!({"cancelled":true}))).await;
         assert!(t.await.unwrap().unwrap().cancelled);

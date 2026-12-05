@@ -33,7 +33,8 @@ mod session;
 mod ui;
 
 pub use command::{
-    Command, PromptDisposition, QueueMode, QueuedInputDisposition, StreamingBehavior, ThinkingLevel,
+    Command, FileImage, ImageSource, InputImage, PromptDisposition, QueueMode,
+    QueuedInputDisposition, StreamingBehavior, ThinkingLevel, UserInput,
 };
 pub use decode::{Event, Record, decode_record};
 pub use event::{CompactionReason, SummarySource};

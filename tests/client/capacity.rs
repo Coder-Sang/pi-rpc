@@ -11,7 +11,7 @@ async fn assert_bounded_writer_under_stalled_peer() {
         let (c, _e, o) = PiConnection::connect(
             Transport::new(r, w, PI_VERSION).unwrap(),
             Config {
-                max_writer_bytes: bytes,
+                max_writer_resident_bytes: bytes,
                 max_writer_records: count,
                 ..Default::default()
             },
@@ -37,9 +37,12 @@ async fn assert_bounded_writer_under_stalled_peer() {
         };
         assert_eq!(c.abort().await, Err(Error::Capacity(expected)));
         drop(o);
-        assert_eq!(first.await.unwrap(), Err(Error::Closed));
+        assert!(matches!(
+            first.await.unwrap(),
+            Err(Error::OutcomeUnknown(_))
+        ));
         if let Some(t) = second {
-            assert_eq!(t.await, Err(Error::Closed));
+            assert!(matches!(t.await, Err(Error::NotSent(_))));
         }
     }
 }
@@ -60,7 +63,7 @@ async fn oversized_record_and_unterminated_eof_are_protocol_errors() {
         (b"{\"type\":\"agent_start\"}\n".as_slice(), 5),
     ] {
         let (_c, _e, mut o, _r, mut w) = setup(Config {
-            max_record_bytes: max,
+            max_inbound_record_bytes: Some(max),
             ..Default::default()
         });
         w.write_all(bytes).await.unwrap();

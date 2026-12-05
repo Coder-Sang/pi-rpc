@@ -11,6 +11,7 @@
 pub mod client;
 pub mod codec;
 mod json;
+#[cfg(feature = "session_file")]
 mod owned;
 pub mod protocol;
 #[cfg(feature = "session_file")]
@@ -20,7 +21,7 @@ pub mod subprocess;
 pub mod transport;
 mod version;
 
-pub use client::{AutoConnection, Config, PiClient, PiConnection, PiEvents, UiPolicy};
+pub use client::{AutoConnection, CallOptions, Config, PiClient, PiConnection, PiEvents, UiPolicy};
 #[cfg(feature = "pi_1_3")]
 pub use protocol::Pi13;
 #[cfg(feature = "pi_1_4")]
@@ -39,14 +40,21 @@ pub const PI_VERSION_REQUIREMENT: &str = ">=1.3.0, <=1.5.2";
 /// Upstream commit of the latest reviewed release, [`PI_VERSION`].
 pub const SOURCE_COMMIT: &str = "b4afdddf44e059c67ccf5097e5317d913521b470";
 
-/// Terminal errors are also delivered to every outstanding command and the owner.
+/// The connection owner observes the terminal cause. A waiting command may instead
+/// receive its own delivery status with that cause.
 /// Error messages never include inbound records or submitted prompts.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
     #[error("Pi rejected {command}: {message}")]
     Rejected { command: String, message: String },
-    #[error("command response timed out after sending, outcome uncertain")]
-    Timeout,
+    #[error("command was not sent: {0}")]
+    NotSent(String),
+    #[error("command delivery outcome is unknown: {0}")]
+    OutcomeUnknown(String),
+    #[error("outbound JSON record exceeds {limit} bytes")]
+    RecordTooLarge { limit: usize },
+    #[error("invalid file range")]
+    InvalidFileRange,
     #[error("protocol error: {0}")]
     Protocol(String),
     #[error("transport error: {0}")]

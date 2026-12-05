@@ -8,22 +8,23 @@ A bounded, asynchronous Tokio JSONL client with versioned protocol types for Pi.
 
 | Version | Pi support | Minimum Rust |
 |---|---|---|
-| **0.3.2** | **>=1.3.0, <=1.5.2**, versioned API below | **1.88**, edition 2024 |
+| **0.4.0** (unreleased) | **>=1.3.0, <=1.5.2**, streaming input | **1.88**, edition 2024 |
+| **0.3.2** | **>=1.3.0, <=1.5.2**, previous versioned API | **1.88**, edition 2024 |
 | **0.2.2** | **>=1.1.0, <=1.4.0**, previous API | **1.88**, edition 2024 |
 
-Version 0.3 introduces explicit protocol types and a source-breaking migration from 0.2. The badges describe registry packages, hosted API documentation and committed main. See [migration](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/migration-0.3.md), [changelog](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/CHANGELOG.md) and [verification](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/verification.md).
+This checkout documents the **unreleased 0.4.0** API. It changes the Rust input API without changing Pi JSONL. See `docs/migration-0.4.md` and `CHANGELOG.md` in this checkout. The badges describe registry packages, hosted API documentation and CI on main.
 
 ## Installation and features
 
-Use Rust **1.88+** and install a supported Pi release separately:
+Use Rust **1.88+** and install a supported Pi release separately. To try 0.4 before publication, use a local checkout of the 0.4 source. Adjust the dependency path relative to your project's manifest:
 
 ```toml
 [dependencies]
-pi-rpc = "0.3.2"
+pi-rpc = { path = "../pi-rpc", version = "=0.4.0" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
-Applications retaining the 0.2 API or Pi 1.1/1.2 support can use `pi-rpc = "0.2.2"`; its [release evidence](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/verification.md#022-release-2026-10-27) and immutable tag retain their original contract.
+For the published 0.3 API, use `pi-rpc = "0.3.2"` and the [0.3.2 README](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/README.md). Applications retaining the 0.2 API or Pi 1.1/1.2 support can use `pi-rpc = "0.2.2"`; its [release evidence](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/verification.md#022-release-2026-10-27) and immutable tag retain their original contract.
 
 | Feature | Default | Enables |
 |---|---|---|
@@ -68,13 +69,13 @@ async fn inspect_session() -> pi_rpc::Result<()> {
 
 `spawn` runs the bounded `--version` probe, then checks the actual version against `Pi15` and `expected_version` before starting RPC. The default expectation is `">=1.3.0, <=1.5.2"`. Previous ranges ending in 1.3.0, 1.4.0 or 1.5.0 retain their upper bounds and intersect the new supported range; the former range ending in 1.2.0 is rejected. A concrete expectation remains an exact lock.
 
-Since **0.3.1**, probe-based startup also recognizes complete official Pi-Bolt output, such as `1.5.0 (Pi-Bolt 1.1.1, linux-x64, JIT off)`. Admission, protocol selection and `info().version()` use the underlying Pi version (`1.5.0`), independently of the Bolt version (`1.1.1`). Version 0.3.0 retains its original probe rules. No fork-specific message tracking is added. See [Pi-Bolt startup](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/connections.md#pi-bolt-version-output).
+Since **0.3.1**, probe-based startup also recognizes complete official Pi-Bolt output, such as `1.5.0 (Pi-Bolt 1.1.1, linux-x64, JIT off)`. Admission, protocol selection and `info().version()` use the underlying Pi version (`1.5.0`), independently of the Bolt version (`1.1.1`). Version 0.3.0 retains its original probe rules. No fork-specific message tracking is added. See “Pi-Bolt version output” in `docs/connections.md`.
 
 When the host already knows the installed release, `PiProcess::<Pi15>::spawn_with_version(options, "1.5.2")` skips the probe. The caller guarantees the declaration is accurate; all admission checks still apply. `startup_timeout` controls only probing. Neither entrypoint sends initialization RPCs or waits for application readiness.
 
 For automatic selection, `subprocess::spawn_auto(options)` probes and returns an `AutoProcess` variant containing the corresponding typed client, event stream and process owner. `spawn_auto_with_version(options, version)` selects from a trusted declaration. Match the variant once to obtain static types; unavailable protocol features cause an explicit error, never fallback. Every handle exposes immutable `info()` with the concrete version and `Probed`/`Declared` source.
 
-Pi inherits the process environment. The host owns installation, credentials, isolation and access policy. Pi can persist settings or refresh authentication. See [connections](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/connections.md) for lifecycle, diagnostics and Manual UI configuration.
+Pi inherits the process environment. The host owns installation, credentials, isolation and access policy. Pi can persist settings or refresh authentication. See `docs/connections.md` in the same checkout for lifecycle, diagnostics, capacity and Manual UI configuration.
 
 ## Injected transport
 
@@ -89,7 +90,7 @@ Run `cargo run --example injected --no-default-features --features pi_1_4` for a
 - Choose `UiPolicy::Manual` before connecting to answer dialogs. The default cancels dialogs and still delivers their events. One-way UI notifications receive no reply.
 - Keep the connection/process owner alive. Dropping a client clone is inert; dropping an owner stops I/O and a local process owner also signals child termination. Explicit close/termination waits for cleanup while the runtime lives.
 - `clear_queue`, `abort`, orderly `close` and forced `terminate` have separate meanings. Cancelled or timed-out commands can have uncertain outcomes; the SDK does not automatically retry them.
-- Defaults are 32 MiB per JSON record, 64 MiB of writer bytes, 128 MiB of queued event wire bytes, 128 pending commands, 128 writer records and 1,024 events. `Config` adjusts these limits. JSON depth is fixed at 512 containers. Wire budgets do not bound process memory.
+- Inbound and outbound JSON records have independent 32 MiB defaults; either can be disabled with `None`. The writer separately bounds retained inputs (64 MiB) and queued records; callers own file-handle limits. File input is encoded in chunks without creating a complete Base64 copy; Pi still parses a complete JSONL record. JSON depth is fixed at 512 containers. These budgets do not bound process memory.
 - Malformed/oversized inbound records and event overflow terminate the connection. Buffered events drain before one terminal error, followed by `None`. Model errors remain ordinary message outcomes.
 
 ## Native sessions
@@ -100,10 +101,10 @@ With `session_file`, build native v3 JSONL with `SessionFileBuilder`, or parse c
 
 ## Stability and development
 
-The 0.3 minor introduces the versioned API and defaults described above; migrate explicitly from 0.2. Rust 1.88 remains the minimum. `PI_VERSION = "1.5.2"` and `SOURCE_COMMIT` identify the latest reviewed source. In-range future patch releases pass admission but still require source review and verification; admission does not establish live acceptance. See [compatibility](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/compatibility.md) and [release policy](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/publishing.md#version-and-release-policy).
+The 0.4 candidate retains the versioned protocol profiles and requires Rust 1.88 or later. `PI_VERSION = "1.5.2"` and `SOURCE_COMMIT` identify the latest reviewed protocol baseline. Pi versions above 1.5.2 are not admitted. Admission does not establish live acceptance.
 
 Development uses current stable Rust with rustfmt/Clippy and exact Rust 1.88.0, Bash, Git, Python 3.11+ and a native C/assembly compiler. Windows requires Git Bash, MSVC and the Windows SDK. Normal verification uses only in-memory transports and compiled fake processes.
 
-Read [CONTRIBUTING](https://github.com/Coder-Sang/pi-rpc/blob/main/CONTRIBUTING.md), [verification](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/verification.md) and [publishing](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/publishing.md). [Real acceptance](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/acceptance.md) is separately opt-in and may persist settings or incur charges. Synthetic verification does not establish real-Pi or paid-model acceptance; candidate evidence is recorded separately.
+Read `CONTRIBUTING.md`, `docs/verification.md` and `docs/publishing.md` in this checkout. [Real acceptance](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/acceptance.md) is separately opt-in and may persist settings or incur charges. Synthetic verification does not establish real-Pi or paid-model acceptance; candidate evidence is recorded separately.
 
 Project code and documentation use [Apache-2.0](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/LICENSE), with [third-party notices](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/THIRD_PARTY_NOTICES.md). See [provenance](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/provenance.md) and [security reporting](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/SECURITY.md).

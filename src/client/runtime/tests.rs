@@ -19,7 +19,7 @@ async fn deadline_case(initial: &[u8], tail: &[u8], eof: bool, limit: usize) -> 
     let (local, _live_peer) = tokio::io::duplex(64);
     let (r, w) = tokio::io::split(local);
     let config = Config {
-        max_record_bytes: limit,
+        max_inbound_record_bytes: Some(limit),
         ..Config::default()
     };
     let (client, _events, owner) =
@@ -276,7 +276,7 @@ async fn exit_deadline_protocol_failure_reaches_pending_owner_and_events_once() 
         );
         assert_eq!(
             client.budget.available_permits(),
-            Config::default().max_writer_bytes
+            Config::default().max_writer_resident_bytes
         );
         assert_eq!(owner.close().await, terminal);
     }
@@ -413,7 +413,7 @@ async fn protocol_termination_case(
     let config = Config {
         max_pending_commands: 2,
         max_writer_records: 1,
-        max_writer_bytes: 1024,
+        max_writer_resident_bytes: 1024,
         ..Config::default()
     };
     let (client, mut events, mut owner) = PiConnection::connect(transport, config.clone()).unwrap();
@@ -429,9 +429,16 @@ async fn protocol_termination_case(
     );
     pending.await.unwrap();
     let written = blocked.await.unwrap();
-    let record_bytes = config.max_writer_bytes - client.budget.available_permits();
+    let record_bytes = config.max_writer_resident_bytes - client.budget.available_permits();
     assert!(record_bytes > 1);
-    assert_eq!(written, if block_flush { record_bytes } else { 1 });
+    assert_eq!(
+        written,
+        if block_flush {
+            b"{\"id\":\"pi-rpc-1\",\"type\":\"get_state\"}\n".len()
+        } else {
+            1
+        }
+    );
     assert_eq!(client.shared.pending_count(), 1);
     assert_eq!(client.admission.available_permits(), 1);
     assert_eq!(client.writer.capacity(), 1);
@@ -448,7 +455,7 @@ async fn protocol_termination_case(
     assert_eq!(client.writer.capacity(), 0);
     assert_eq!(
         client.budget.available_permits(),
-        config.max_writer_bytes - 2 * record_bytes
+        config.max_writer_resident_bytes - 2 * record_bytes
     );
     peer.write_all(&[b' '; 4096]).await.unwrap();
     drop(peer);
@@ -482,11 +489,17 @@ async fn protocol_termination_case(
         0,
         "Protocol termination must not call shutdown"
     );
-    assert_eq!(client.budget.available_permits(), config.max_writer_bytes);
+    assert_eq!(
+        client.budget.available_permits(),
+        config.max_writer_resident_bytes
+    );
     assert_eq!(client.writer.capacity(), config.max_writer_records);
     assert!(client.writer.is_closed());
-    assert_eq!(in_flight.await, Err(terminal.clone()));
-    assert_eq!(queued.await, Err(terminal.clone()));
+    assert_eq!(
+        in_flight.await,
+        Err(Error::OutcomeUnknown(terminal.to_string()))
+    );
+    assert_eq!(queued.await, Err(Error::NotSent(terminal.to_string())));
     assert_eq!(
         events.recv().await,
         Some(Ok(Event::Known(

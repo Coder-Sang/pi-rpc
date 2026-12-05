@@ -61,7 +61,6 @@ fn shared_protocol_paths_and_wire_traits_remain_available() {
     macro_rules! wire_types { ($($name:ident),+ $(,)?) => { $(wire::<pi_rpc::protocol::$name>();)+ }; }
     wire_types!(
         Extra,
-        Command,
         PromptDisposition,
         QueueMode,
         QueuedInputDisposition,

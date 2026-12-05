@@ -2,7 +2,12 @@ type PiClient = crate::PiClient<crate::Pi14>;
 type PiConnection = crate::PiConnection<crate::Pi14>;
 const PI_VERSION: &str = "1.4.0";
 use super::*;
-use crate::Transport;
+use crate::{
+    Transport,
+    protocol::{Command, UiAnswer, UiMethod, UiRequest},
+};
+use std::time::Duration;
+use tokio::time::Instant;
 
 fn fixture(config: Config) -> (PiClient, PiConnection, tokio::io::DuplexStream) {
     let (local, peer) = tokio::io::duplex(1024);
@@ -23,18 +28,31 @@ fn rejected_admission_states() -> [(bool, Option<Error>); 3] {
 
 #[tokio::test]
 async fn automatic_final_admission_prioritizes_terminal_then_close_and_refunds() {
-    for max_writer_bytes in [1, 1024] {
+    for max_writer_resident_bytes in [1, 1024] {
         for (closing, terminal) in rejected_admission_states() {
             let (client, owner, _peer) = fixture(Config {
-                max_writer_bytes,
+                max_writer_resident_bytes,
                 ..Config::default()
             });
             assert_eq!(client.shared.should_cancel_ui(), Ok(true));
             let bytes = client.budget.available_permits();
             let slots = client.writer.capacity();
             let admissions = client.admission.available_permits();
-            let prepared = client.prepare_record(&true);
-            assert_eq!(prepared.is_ok(), max_writer_bytes > 1);
+            let ui = UiRequest {
+                id: "test".into(),
+                method: UiMethod::Input {
+                    title: String::new(),
+                    placeholder: None,
+                    timeout: None,
+                },
+                extra: Default::default(),
+            };
+            let prepared = client.prepare_ui(
+                &ui,
+                UiAnswer::Cancel,
+                Instant::now() + Duration::from_secs(1),
+            );
+            assert_eq!(prepared.is_ok(), max_writer_resident_bytes > 1);
             match &prepared {
                 Ok(_) => {
                     assert_eq!(client.writer.capacity(), slots - 1);
@@ -77,7 +95,11 @@ async fn command_final_admission_after_close_or_terminal_refunds_every_reservati
         let bytes = client.budget.available_permits();
         let slots = client.writer.capacity();
         let admission = client.admission.clone().try_acquire_owned().unwrap();
-        let prepared = client.prepare_record(&true).unwrap();
+        let deadline = Instant::now() + Duration::from_secs(1);
+        let plan = client
+            .plan_command("test-id", Command::Abort, deadline)
+            .unwrap();
+        let prepared = client.prepare_command(plan, deadline).unwrap();
         assert_eq!(client.admission.available_permits(), 0);
         assert_eq!(client.writer.capacity(), slots - 1);
         assert!(client.budget.available_permits() < bytes);

@@ -1,5 +1,5 @@
 //! Serialized writer, continuous reader and process-exit observation.
-use super::{BufferedEvent, PiClient, UiPolicy, WriteMessage};
+use super::{BufferedEvent, PiClient, UiPolicy, WriteMessage, outbound::RecordWriter};
 use crate::{
     Error, PiProtocol, Result, codec,
     protocol::{Record, Sealed, decode_record},
@@ -14,17 +14,39 @@ pub(super) async fn write_loop(
     mut writer: crate::transport::Writer,
     mut rx: mpsc::Receiver<WriteMessage>,
 ) -> Result<()> {
+    let scratch_slot = Arc::new(Semaphore::new(1));
     while let Some(msg) = rx.recv().await {
         match msg {
             WriteMessage::Record(out) => {
-                let r = async {
-                    writer.write_all(&out.bytes).await?;
-                    writer.flush().await
+                if tokio::time::Instant::now() >= out.deadline || !out.progress.start() {
+                    let _ = out.sent.send(Err(Error::NotSent(
+                        "deadline elapsed before writing".into(),
+                    )));
+                    continue;
                 }
-                .await
-                .map_err(|e: std::io::Error| Error::Transport(e.to_string()));
-                let _ = out.sent.send(r.clone());
-                r?;
+                let mut record = RecordWriter::new(&mut writer, out.deadline);
+                let result = tokio::select! {
+                    biased;
+                    _ = tokio::time::sleep_until(out.deadline) => None,
+                    result = record.send(out.payload, out.permits, &scratch_slot) => Some(result),
+                };
+                let (error, retire) = match result {
+                    Some(Ok(())) => {
+                        let _ = out.sent.send(Ok(()));
+                        continue;
+                    }
+                    Some(Err(e)) => (e.to_string(), record.wrote || record.io_failed),
+                    None => ("write deadline elapsed".into(), record.wrote),
+                };
+                let failure = if retire {
+                    Error::OutcomeUnknown(error.clone())
+                } else {
+                    Error::NotSent(error)
+                };
+                let _ = out.sent.send(Err(failure.clone()));
+                if retire {
+                    return Err(failure);
+                }
             }
             WriteMessage::Close => {
                 writer
@@ -46,7 +68,8 @@ pub(super) async fn read_loop<P: PiProtocol>(
     events: mpsc::Sender<BufferedEvent<P>>,
     budget: Arc<Semaphore>,
 ) -> Result<()> {
-    let mut reader = codec::JsonlReader::new(reader, client.shared.config.max_record_bytes);
+    let mut reader =
+        codec::JsonlReader::with_limit(reader, client.shared.config.max_inbound_record_bytes);
     // Child exit and pipe EOF are independent: descendants can retain stdout.
     // After exit, drain ready records for at most 50ms, then fail even if a
     // descendant keeps producing output. An EOF gets 100ms exit-race grace.
@@ -118,7 +141,7 @@ pub(super) async fn read_loop<P: PiProtocol>(
         }
         let permit = budget
             .clone()
-            .try_acquire_many_owned(size as u32)
+            .try_acquire_many_owned(u32::try_from(size).map_err(|_| Error::EventOverflow)?)
             .map_err(|_| Error::EventOverflow)?;
         events
             .try_send(BufferedEvent::<P> {

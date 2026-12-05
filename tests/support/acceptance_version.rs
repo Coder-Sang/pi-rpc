@@ -114,7 +114,9 @@ impl Probe {
         if actual == expected && selected {
             assert_eq!(
                 result,
-                Err(pi_rpc::Error::ProcessExit(Some(37))),
+                Err(pi_rpc::Error::OutcomeUnknown(
+                    pi_rpc::Error::ProcessExit(Some(37)).to_string()
+                )),
                 "expected={expected} actual={actual}"
             );
             assert_eq!(

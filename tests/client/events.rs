@@ -164,7 +164,10 @@ async fn event_count_and_byte_overflow_are_terminal_not_silent() {
             .await
             .unwrap();
         assert_eq!(terminal(&mut o).await, Error::EventOverflow);
-        assert_eq!(t.await.unwrap(), Err(Error::EventOverflow));
+        assert_eq!(
+            t.await.unwrap(),
+            Err(Error::OutcomeUnknown(Error::EventOverflow.to_string()))
+        );
         assert!(e.recv().await.unwrap().is_ok());
         assert_eq!(e.recv().await, Some(Err(Error::EventOverflow)));
         assert_eq!(e.recv().await, None);

@@ -2,7 +2,7 @@
 
 ## Current status summary
 
-**pi-rpc 0.3.2** supports **Pi >=1.3.0, <=1.5.2 / Rust 1.88** with versioned protocol types. Published 0.2.2 retains its historical API and compatibility range. Latest reviewed source is Pi 1.5.2 commit `b4afdddf44e059c67ccf5097e5317d913521b470`. Admission, source review, synthetic verification and live execution are distinct evidence.
+**pi-rpc 0.4.0 (unreleased)** retains **Pi >=1.3.0, <=1.5.2 / Rust 1.88** with versioned protocol types. Published 0.3.2 supports the same Pi range with the previous Rust input API. Published 0.2.2 retains its historical API and compatibility range. Latest reviewed source is Pi 1.5.2 commit `b4afdddf44e059c67ccf5097e5317d913521b470`. Admission, source review, synthetic verification and live execution are distinct evidence.
 
 Each release candidate requires local gates and six successful native CI jobs for the same commit before claiming cross-platform acceptance; the actual commit, run, logs and archive identities remain outside packaged source. Registry/docs.rs publication is checked after upload, separately from real-Pi/model acceptance. Local gates use installed stable Rust (recording the actual compiler in evidence) and exact 1.88.0, all four main configurations, all 32 protocol/subprocess/session_file combinations, type-isolation positive/negative controls, pressure/boundary tests and fresh packaged consumers. Stable applies strict Clippy to every combination and explicitly checks formatting of all Rust sources, including macro include! files and standalone fixtures; temporary-crate negative controls cover the Cargo formatting blind spot. Preserve actual results, first failures and before/after hashes outside the archive. Strict candidate packaging uses the clean commit being verified. Earlier local uncommitted checks used byte-identical temporary clean snapshots; those snapshot identities must never be presented as main or as candidates verified by hosted CI.
 
@@ -21,6 +21,20 @@ The optional `protocol_bench` Release example measures fixed synthetic event par
 ## Hosted CI
 
 The [Verify workflow](https://github.com/Coder-Sang/pi-rpc/actions/workflows/verify.yml) runs **Linux/macOS/Windows × stable/exact 1.88.0**, six native jobs. Each runs the main/protocol feature matrices and type-isolation checks, three stress rounds, Debug/Release boundaries, archive checks and a packaged independent consumer. The manual real-Pi smoke is opt-in, is explicitly pinned to Pi 1.5.2 and is skipped on ordinary pushes.
+
+## 0.4 file-streaming evidence
+
+Local results for implementation commit `feee07d` (2026-12-05). The 11 synthetic file-streaming tests passed. The opt-in Pi 1.4.0 smoke passed on Apple Silicon macOS using an offline, isolated CLI and an input hook before inference. A separate native check sent a 15 MiB payload through each of `prompt`, `steer` and `follow_up`, verifying the Base64 SHA-256 in the Pi process.
+
+An optimized Rust sender was compared against the same offline Pi 1.4.0 executable, with a fresh child process for each sample. The baseline was 0.3.2 (`f4295d6`). The old and new inline paths read the full file and built Base64 in the calling process; the file-backed path opened the file and supplied its range without materializing either full representation. The receiver verified SHA-256 in all runs. The table gives median sender peak RSS (MiB, Darwin `ru_maxrss`), from six serial, interleaved, fresh-process runs per size and path:
+
+| Raw attachment (approx.) | 0.3.2 inline | 0.4 inline | 0.4 file-backed |
+| --- | ---: | ---: | ---: |
+| 1 MiB | 6.1 | 4.8 | 2.7 |
+| 15 MiB | 57.5 | 37.5 | 2.7 |
+| 23 MiB | 86.8 | 56.2 | 2.8 |
+
+Receiver RSS was measured separately and did not consistently drop. For 15 MiB file-backed runs, the Pi child peaked at 446–600 MiB. These are local observations, not process-memory guarantees. Pi 1.6.1 [stops rescanning the accumulated JSONL buffer](https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/src/modes/rpc/jsonl.ts#L25-L36), but it is outside the candidate's supported range; its runtime RSS was not measured. This is not Gateway, Pi-Bolt Sandbox, image decoding, paid-model, or cross-platform release acceptance.
 
 ## 0.3.2 candidate scope
 

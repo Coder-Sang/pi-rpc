@@ -17,6 +17,7 @@ use std::{
 use tokio::{
     sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot, watch},
     task::{JoinHandle, JoinSet},
+    time::Instant,
 };
 
 mod auto;
@@ -47,22 +48,25 @@ pub enum UiPolicy {
 /// [connection guide](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/connections.md#bounds-and-backpressure).
 #[derive(Debug, Clone)]
 pub struct Config {
-    /// Maximum JSON bytes per inbound or outbound record, excluding LF/CR. Default: 32 MiB.
-    pub max_record_bytes: usize,
-    /// Maximum concurrently admitted commands, including preparation and response waits. Default: 128.
+    /// Maximum JSON bytes per inbound record, excluding LF/CR. Default: 32 MiB.
+    /// None disables the size check; large records still accumulate in memory.
+    pub max_inbound_record_bytes: Option<usize>,
+    /// Maximum JSON bytes per outbound record, excluding LF. Default: 32 MiB.
+    /// None skips wire-size preflight, not resident byte or queue budgets.
+    pub max_outbound_record_bytes: Option<usize>,
+    /// Maximum admitted commands, including response waits. Default: 128.
     pub max_pending_commands: usize,
-    /// Maximum queued writer records; a slot is reserved before encoding. Default: 128.
+    /// Maximum queued writer records. Default: 128.
     pub max_writer_records: usize,
-    /// Shared byte budget for encoding, queued and in-flight output, including LF.
-    /// Held through write/flush. Default: 64 MiB.
-    pub max_writer_bytes: usize,
+    /// Retained heap bytes in queued and in-flight plans or buffered UI replies.
+    /// Fixed writer scratch and transport memory are separate. Default: 64 MiB.
+    pub max_writer_resident_bytes: usize,
     /// Maximum queued events in the single-consumer stream. Default: 1,024.
     pub max_event_count: usize,
     /// Sum of queued events' original UTF-8 JSON record bytes, excluding LF/CR.
     /// Default: 128 MiB; decoded representations may occupy more memory.
     pub max_event_bytes: usize,
-    /// Response deadline after local enqueue, including the write/flush wait. Default: 30 seconds.
-    /// Timeout leaves the send/execution outcome uncertain and does not retry the command.
+    /// Default end-to-end command deadline, from preparation to reply: 30 seconds.
     pub command_timeout: Duration,
     /// Deadline for orderly connection close and write draining. Default: five seconds.
     pub close_timeout: Duration,
@@ -72,10 +76,11 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            max_record_bytes: 32 * 1024 * 1024,
+            max_inbound_record_bytes: Some(32 * 1024 * 1024),
+            max_outbound_record_bytes: Some(32 * 1024 * 1024),
             max_pending_commands: 128,
             max_writer_records: 128,
-            max_writer_bytes: 64 * 1024 * 1024,
+            max_writer_resident_bytes: 64 * 1024 * 1024,
             max_event_count: 1024,
             max_event_bytes: 128 * 1024 * 1024,
             command_timeout: Duration::from_secs(30),
@@ -86,11 +91,24 @@ impl Default for Config {
 }
 impl Config {
     fn validate(&self) -> Result<()> {
+        let now = Instant::now();
+        if now.checked_add(self.command_timeout).is_none()
+            || now.checked_add(self.close_timeout).is_none()
+        {
+            return Err(Error::Capacity("invalid configuration"));
+        }
+        if [
+            self.max_inbound_record_bytes,
+            self.max_outbound_record_bytes,
+        ]
+        .contains(&Some(0))
+        {
+            return Err(Error::Capacity("invalid configuration"));
+        }
         for n in [
-            self.max_record_bytes,
             self.max_pending_commands,
             self.max_writer_records,
-            self.max_writer_bytes,
+            self.max_writer_resident_bytes,
             self.max_event_count,
             self.max_event_bytes,
         ] {
@@ -100,6 +118,13 @@ impl Config {
         }
         Ok(())
     }
+}
+/// Overrides for a single command submission.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CallOptions {
+    /// Duration from the first poll of the command to its matching Pi response.
+    /// None uses the connection's configured command timeout.
+    pub timeout: Option<Duration>,
 }
 struct BufferedEvent<P: PiProtocol> {
     event: Event<P>,
@@ -182,7 +207,7 @@ impl<P: PiProtocol> PiConnection<P> {
             marker: PhantomData,
             shared: shared.clone(),
             writer,
-            budget: Arc::new(Semaphore::new(config.max_writer_bytes)),
+            budget: Arc::new(Semaphore::new(config.max_writer_resident_bytes)),
             ids: Arc::new(AtomicU64::new(1)),
             admission: Arc::new(Semaphore::new(config.max_pending_commands)),
         };
@@ -280,61 +305,59 @@ impl<P: PiProtocol> PiClient<P> {
     pub fn info(&self) -> &ConnectionInfo {
         &self.info
     }
-    /// No automatic retries. Capacity failure means not submitted. A timeout
-    /// after local enqueue has an uncertain send/execution outcome.
-    pub fn command(
-        &self,
-        command: Command,
-    ) -> impl std::future::Future<Output = Result<Response>> + Send {
-        self.command_with_timeout(command, self.shared.config.command_timeout)
-    }
-    pub fn command_with_timeout(
-        &self,
-        command: Command,
-        timeout: Duration,
-    ) -> impl std::future::Future<Output = Result<Response>> + Send {
-        let command = crate::owned::Owned::new(command);
-        async move {
-            let id = format!("pi-rpc-{}", self.ids.fetch_add(1, Ordering::Relaxed));
-            let name = command.name();
-            // Avoid copying rejected or oversized prompts into a temporary Value.
-            self.shared.check_command_capacity()?;
-            let _admission = self
-                .admission
-                .clone()
-                .try_acquire_owned()
-                .map_err(|_| Error::Capacity("pending commands"))?;
-            #[derive(serde::Serialize)]
-            struct CommandRecord<'a> {
-                id: &'a str,
-                #[serde(flatten)]
-                command: &'a Command,
+    /// Submits a typed command. Deadline expiry before writing suppresses the
+    /// pending record. Once writing starts, delivery can be uncertain.
+    /// This method never retries a command.
+    pub async fn command(&self, command: Command, options: CallOptions) -> Result<Response> {
+        let timeout = options
+            .timeout
+            .unwrap_or(self.shared.config.command_timeout);
+        let deadline = Instant::now()
+            .checked_add(timeout)
+            .ok_or_else(|| Error::NotSent("deadline out of range".into()))?;
+        self.shared.check_open()?;
+        let id = format!("pi-rpc-{}", self.ids.fetch_add(1, Ordering::Relaxed));
+        let name = command.name();
+        let plan = self.plan_command(&id, command, deadline)?;
+        self.shared.check_command_capacity()?;
+        let admission = self
+            .admission
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| Error::Capacity("pending commands"))?;
+        let prepared = self.prepare_command(plan, deadline)?;
+        let (response, mut rx) = oneshot::channel();
+        let (sent, progress) = self
+            .shared
+            .enqueue_command(&id, name, response, admission, prepared)?;
+        let _guard = PendingGuard::new(self.shared.clone(), id);
+        tokio::time::timeout_at(deadline, async {
+            let write_result = sent
+                .await
+                .unwrap_or_else(|_| Err(progress.lost(self.shared.reason())));
+            if let Err(e) = write_result {
+                // A matching response is stronger evidence than a flush error.
+                return match rx.try_recv() {
+                    Ok(Ok(response)) => Ok(response),
+                    Ok(Err(reject @ Error::Rejected { .. })) => Err(reject),
+                    _ => Err(e),
+                };
             }
-            let prepared = self.prepare_record(&CommandRecord {
-                id: &id,
-                command: &command,
-            })?;
-            // The owned input (including Base64) is no longer needed once the
-            // budgeted output exists; do not retain it while awaiting a reply.
-            drop(command);
-            let (response, rx) = oneshot::channel();
-            let sent = self
-                .shared
-                .enqueue_command(&id, name, response, _admission, prepared)?;
-            let _guard = PendingGuard::new(self.shared.clone(), id);
-            tokio::time::timeout(timeout, async {
-                sent.await.map_err(|_| self.shared.reason())??;
-                rx.await.map_err(|_| self.shared.reason())?
-            })
-            .await
-            .map_err(|_| Error::Timeout)?
-        }
+            match rx.await {
+                Ok(Ok(response)) => Ok(response),
+                Ok(Err(e @ (Error::Rejected { .. } | Error::Protocol(_)))) => Err(e),
+                Ok(Err(e)) => Err(progress.lost(e)),
+                Err(_) => Err(progress.lost(self.shared.reason())),
+            }
+        })
+        .await
+        .unwrap_or_else(|_| Err(progress.timeout()))
     }
-    pub fn typed<T: DeserializeOwned>(
+    fn typed<T: DeserializeOwned>(
         &self,
         command: Command,
     ) -> impl std::future::Future<Output = Result<T>> + Send {
-        let response = self.command(command);
+        let response = self.command(command, CallOptions::default());
         async move { response.await?.decode() }
     }
 }

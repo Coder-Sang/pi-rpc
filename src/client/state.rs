@@ -1,5 +1,8 @@
 //! Shared admission, pending requests and authoritative terminal state.
-use super::{Config, outbound::PreparedRecord};
+use super::{
+    Config,
+    outbound::{PreparedRecord, WriteReceipt},
+};
 use crate::{Error, Result, protocol::Response};
 use std::{
     collections::HashMap,
@@ -81,7 +84,7 @@ impl Shared {
         response: oneshot::Sender<Result<Response>>,
         admission: OwnedSemaphorePermit,
         prepared: PreparedRecord,
-    ) -> Result<oneshot::Receiver<Result<()>>> {
+    ) -> Result<WriteReceipt> {
         let mut state = self.state.lock().unwrap();
         state.check_command_capacity(self.config.max_pending_commands)?;
         let sent = prepared.enqueue();
@@ -95,10 +98,7 @@ impl Shared {
         );
         Ok(sent)
     }
-    pub(super) fn enqueue_reply(
-        &self,
-        prepared: PreparedRecord,
-    ) -> Result<oneshot::Receiver<Result<()>>> {
+    pub(super) fn enqueue_reply(&self, prepared: PreparedRecord) -> Result<WriteReceipt> {
         let state = self.state.lock().unwrap();
         state.check_open()?;
         Ok(prepared.enqueue())
@@ -166,14 +166,6 @@ impl Shared {
     #[cfg(all(test, feature = "pi_1_4"))]
     pub(super) fn pending_count(&self) -> usize {
         self.state.lock().unwrap().pending.len()
-    }
-    #[cfg(all(test, feature = "pi_1_4"))]
-    pub(super) fn assert_unlocked(&self) {
-        drop(
-            self.state
-                .try_lock()
-                .expect("no state lock during encoding"),
-        );
     }
 }
 

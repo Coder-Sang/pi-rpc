@@ -1,11 +1,13 @@
 //! Run the complete wire suite independently for every enabled protocol.
 #[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
 macro_rules! protocol_suite {
-    ($module:ident, $profile:ident) => {
+    ($module:ident, $profile:ident, $version:literal) => {
         mod $module {
             use pi_rpc::protocol::$module::{Event, KnownEvent};
             use pi_rpc::{Error, protocol::*};
             use serde_json::{Value, json};
+            type Profile = pi_rpc::$profile;
+            const PROFILE_VERSION: &str = $version;
             type Record = pi_rpc::protocol::Record<pi_rpc::$profile>;
             fn decode_record(value: Value) -> pi_rpc::Result<Record> {
                 pi_rpc::protocol::decode_record::<pi_rpc::$profile>(value)
@@ -40,8 +42,8 @@ macro_rules! protocol_suite {
     };
 }
 #[cfg(feature = "pi_1_3")]
-protocol_suite!(v1_3, Pi13);
+protocol_suite!(v1_3, Pi13, "1.3.0");
 #[cfg(feature = "pi_1_4")]
-protocol_suite!(v1_4, Pi14);
+protocol_suite!(v1_4, Pi14, "1.4.0");
 #[cfg(feature = "pi_1_5")]
-protocol_suite!(v1_5, Pi15);
+protocol_suite!(v1_5, Pi15, "1.5.0");

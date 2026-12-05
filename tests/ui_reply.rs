@@ -63,7 +63,7 @@ async fn borrowed_replies_preserve_wire_fields_and_exact_record_limits() {
             let (client, _events, owner) = PiConnection::connect(
                 Transport::new(r, w, PI_VERSION).unwrap(),
                 Config {
-                    max_record_bytes: limit,
+                    max_outbound_record_bytes: Some(limit),
                     ui_policy: UiPolicy::Manual,
                     ..Default::default()
                 },
@@ -73,7 +73,7 @@ async fn borrowed_replies_preserve_wire_fields_and_exact_record_limits() {
             if limit < size {
                 assert_eq!(
                     client.respond_ui(&request, answer.clone()).await,
-                    Err(Error::Capacity("record bytes"))
+                    Err(Error::RecordTooLarge { limit })
                 );
                 drop(owner);
                 assert!(
@@ -112,7 +112,7 @@ async fn oversized_manual_text_is_not_submitted_and_connection_stays_usable() {
         let (client, _events, owner) = PiConnection::connect(
             Transport::new(r, w, PI_VERSION).unwrap(),
             Config {
-                max_record_bytes: 256,
+                max_outbound_record_bytes: Some(256),
                 ui_policy: UiPolicy::Manual,
                 ..Default::default()
             },
@@ -124,7 +124,7 @@ async fn oversized_manual_text_is_not_submitted_and_connection_stays_usable() {
             client
                 .respond_ui(&request, UiAnswer::Value("\"\\中".repeat(256 * 1024)))
                 .await,
-            Err(Error::Capacity("record bytes"))
+            Err(Error::RecordTooLarge { limit: 256 })
         );
         assert_eq!(owner.terminal_reason(), None);
         let c = client.clone();
@@ -166,7 +166,7 @@ async fn terminal_reason_precedes_ui_validation_and_record_capacity() {
         let (client, mut events, owner) = PiConnection::connect(
             Transport::new(r, w, PI_VERSION).unwrap(),
             Config {
-                max_record_bytes: 256,
+                max_outbound_record_bytes: Some(256),
                 ui_policy: UiPolicy::Manual,
                 ..Default::default()
             },

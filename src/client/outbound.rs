@@ -1,16 +1,70 @@
-//! Writer reservations, bounded encoding and one-way UI submissions.
+//! FIFO writer reservations and one-way UI submissions.
 use super::PiClient;
-use crate::PiProtocol;
 use crate::{
-    Error, Result, codec,
-    protocol::{UiAnswer, UiRequest},
+    Error, PiProtocol, Result,
+    protocol::{Command, UiAnswer, UiRequest},
 };
-use tokio::sync::{OwnedSemaphorePermit, mpsc, oneshot};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU8, Ordering},
+};
+use tokio::{
+    sync::{OwnedSemaphorePermit, mpsc, oneshot},
+    time::Instant,
+};
 
+mod record;
+mod write;
+use record::Record;
+pub(super) use write::RecordWriter;
+
+const QUEUED: u8 = 0;
+const WRITING: u8 = 1;
+const EXPIRED: u8 = 2;
+
+#[derive(Debug)]
+pub(super) struct Progress(AtomicU8);
+impl Progress {
+    fn new() -> Arc<Self> {
+        Arc::new(Self(AtomicU8::new(QUEUED)))
+    }
+    pub(super) fn start(&self) -> bool {
+        self.0
+            .compare_exchange(QUEUED, WRITING, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+    }
+    pub(super) fn lost(&self, cause: Error) -> Error {
+        match self.0.load(Ordering::Acquire) {
+            QUEUED | EXPIRED => Error::NotSent(cause.to_string()),
+            _ if matches!(cause, Error::OutcomeUnknown(_)) => cause,
+            _ => Error::OutcomeUnknown(cause.to_string()),
+        }
+    }
+    pub(super) fn timeout(&self) -> Error {
+        if matches!(
+            self.0
+                .compare_exchange(QUEUED, EXPIRED, Ordering::AcqRel, Ordering::Acquire),
+            Ok(_) | Err(EXPIRED)
+        ) {
+            Error::NotSent("deadline elapsed before writing".into())
+        } else {
+            Error::OutcomeUnknown("deadline elapsed after writer started".into())
+        }
+    }
+}
+
+pub(super) type WriteReceipt = (oneshot::Receiver<Result<()>>, Arc<Progress>);
+
+pub(super) enum Payload {
+    Buffered(Vec<u8>),
+    Plan(Record),
+}
 pub(super) struct Outbound {
-    pub(super) bytes: Vec<u8>,
-    pub(super) _budget: OwnedSemaphorePermit,
+    pub(super) payload: Payload,
+    pub(super) permits: Arc<OwnedSemaphorePermit>,
     pub(super) sent: oneshot::Sender<Result<()>>,
+    pub(super) progress: Arc<Progress>,
+    pub(super) deadline: Instant,
 }
 pub(super) enum WriteMessage {
     Record(Outbound),
@@ -18,85 +72,118 @@ pub(super) enum WriteMessage {
 }
 pub(super) struct PreparedRecord {
     slot: mpsc::OwnedPermit<WriteMessage>,
-    pub(super) bytes: Vec<u8>,
-    budget: OwnedSemaphorePermit,
+    pub(super) payload: Payload,
+    permits: Arc<OwnedSemaphorePermit>,
+    deadline: Instant,
 }
 impl PreparedRecord {
-    // Caller holds the admission state lock and has checked closing/terminal.
-    pub(super) fn enqueue(self) -> oneshot::Receiver<Result<()>> {
+    pub(super) fn enqueue(self) -> WriteReceipt {
         let (sent, rx) = oneshot::channel();
+        let progress = Progress::new();
         self.slot.send(WriteMessage::Record(Outbound {
-            bytes: self.bytes,
-            _budget: self.budget,
+            payload: self.payload,
+            permits: self.permits,
             sent,
+            progress: progress.clone(),
+            deadline: self.deadline,
         }));
-        rx
+        (rx, progress)
     }
 }
+
 impl<P: PiProtocol> PiClient<P> {
-    pub(super) fn prepare_record<T: serde::Serialize>(&self, value: &T) -> Result<PreparedRecord> {
-        let slot = self
-            .writer
+    fn slot(&self) -> Result<mpsc::OwnedPermit<WriteMessage>> {
+        self.writer
             .clone()
             .try_reserve_owned()
             .map_err(|error| match error {
                 mpsc::error::TrySendError::Full(_) => Error::Capacity("writer records"),
                 mpsc::error::TrySendError::Closed(_) => Error::Closed,
-            })?;
-        let size = codec::measure(value, self.shared.config.max_record_bytes)?;
-        self.shared.check_open()?;
-        let framed = size.checked_add(1).ok_or(Error::Capacity("writer bytes"))?;
-        let budget = self
+            })
+    }
+    pub(super) fn plan_command(
+        &self,
+        id: &str,
+        command: Command,
+        deadline: Instant,
+    ) -> Result<Payload> {
+        let record = Record::command(
+            id.to_owned(),
+            command,
+            self.shared.config.max_writer_resident_bytes,
+        )?;
+        self.plan(record, deadline)
+    }
+    fn plan(&self, record: Record, deadline: Instant) -> Result<Payload> {
+        let limit = self.shared.config.max_outbound_record_bytes;
+        let payload = match record.small(limit)? {
+            Some(bytes) => Payload::Buffered(bytes),
+            None => {
+                record.check_size(limit)?;
+                Payload::Plan(record)
+            }
+        };
+        if Instant::now() >= deadline {
+            return Err(Error::NotSent("deadline elapsed before enqueue".into()));
+        }
+        Ok(payload)
+    }
+    pub(super) fn prepare_command(
+        &self,
+        payload: Payload,
+        deadline: Instant,
+    ) -> Result<PreparedRecord> {
+        let slot = self.slot()?;
+        let bytes = match &payload {
+            Payload::Plan(plan) => plan.retained_bytes()?,
+            Payload::Buffered(bytes) => bytes.capacity(),
+        };
+        let permits = self
             .budget
             .clone()
             .try_acquire_many_owned(
-                framed
-                    .try_into()
-                    .map_err(|_| Error::Capacity("writer bytes"))?,
+                u32::try_from(bytes).map_err(|_| Error::Capacity("writer bytes"))?,
             )
             .map_err(|_| Error::Capacity("writer bytes"))?;
-        // Allocate only after the entire framed output has been reserved. The
-        // second pass cannot grow beyond the measured size, even for test faults.
-        let bytes = codec::encode_with_capacity(value, size, framed)?;
-        if bytes.len() != framed {
-            return Err(Error::Protocol(
-                "record size changed during encoding".into(),
-            ));
-        }
         Ok(PreparedRecord {
             slot,
-            bytes,
-            budget,
+            payload,
+            permits: Arc::new(permits),
+            deadline,
         })
     }
-    /// UI responses are write-only, never registered as pending commands.
+    pub(super) fn prepare_ui(
+        &self,
+        request: &UiRequest,
+        answer: UiAnswer,
+        deadline: Instant,
+    ) -> Result<PreparedRecord> {
+        let record = Record::ui(request, answer)?;
+        self.prepare_command(self.plan(record, deadline)?, deadline)
+    }
+
+    /// UI responses share the command writer but do not receive an RPC reply.
     pub async fn respond_ui(&self, request: &UiRequest, answer: UiAnswer) -> Result<()> {
-        let sent = self.send_one_way(|| answer.wire_record(request))?;
-        drop(answer); // The queued output owns the reply bytes through flush.
-        tokio::time::timeout(self.shared.config.command_timeout, async {
-            sent.await.map_err(|_| self.shared.reason())?
+        self.shared.check_open()?;
+        let deadline = Instant::now() + self.shared.config.command_timeout;
+        let prepared = self.prepare_ui(request, answer, deadline)?;
+        let (sent, progress) = self.shared.enqueue_reply(prepared)?;
+        tokio::time::timeout_at(deadline, async {
+            sent.await
+                .map_err(|_| progress.lost(self.shared.reason()))?
         })
         .await
-        .map_err(|_| Error::Timeout)?
+        .unwrap_or_else(|_| Err(progress.timeout()))
     }
-    pub(super) fn send_one_way<T: serde::Serialize>(
-        &self,
-        record: impl FnOnce() -> Result<T>,
-    ) -> Result<oneshot::Receiver<Result<()>>> {
-        // Check before validating/building the record, then serialize without
-        // holding the state lock and check again atomically with queue admission.
-        self.shared.check_open()?;
-        let value = record()?;
-        let prepared = self.prepare_record(&value)?;
-        self.shared.enqueue_reply(prepared)
-    }
-    /// Auto-replies share close's admission lock; late dialogs remain events.
     pub(super) fn cancel_ui_if_open(&self, request: &UiRequest) -> Result<()> {
         if !self.shared.should_cancel_ui()? {
             return Ok(());
         }
-        let record = UiAnswer::Cancel;
-        let prepared = self.prepare_record(&record.wire_record(request)?);
+        let prepared = self.prepare_ui(
+            request,
+            UiAnswer::Cancel,
+            Instant::now() + self.shared.config.command_timeout,
+        );
         self.shared.enqueue_auto_reply(prepared)
     }
 }

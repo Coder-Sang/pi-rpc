@@ -175,7 +175,7 @@ async fn open_connection_auto_cancel_capacity_error_remains_terminal() {
     let (client, mut events, mut owner) = PiConnection::connect(
         Transport::new(r, w, PI_VERSION).unwrap(),
         Config {
-            max_writer_bytes: 1,
+            max_writer_resident_bytes: 1,
             ..Default::default()
         },
     )
