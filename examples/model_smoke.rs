@@ -59,10 +59,13 @@ async fn exercise(
     assert_eq!(model["provider"], provider);
     client.set_thinking_level(ThinkingLevel::Off).await?;
     client
-        .command(Command::SetAutoRetry { enabled: false })
+        .command(Command::SetAutoRetry { enabled: false }, Default::default())
         .await?;
     client
-        .command(Command::SetAutoCompaction { enabled: false })
+        .command(
+            Command::SetAutoCompaction { enabled: false },
+            Default::default(),
+        )
         .await?;
     let disposition = client
         .prompt(format!("Reply with exactly {EXPECTED}. No other text."))
@@ -202,7 +205,8 @@ async fn run(mut args: impl Iterator<Item = std::ffi::OsString>) -> pi_rpc::Resu
     }
     let reason = process.close().await;
     let observation = consumer.await.expect("event consumer");
-    let paid = outcome.map_err(|_| Error::Timeout)??;
+    let paid =
+        outcome.map_err(|_| Error::Transport("local acceptance wait timed out".into()))??;
     assert_eq!(reason, Error::ProcessExit(Some(0)));
     assert_eq!(observation.terminal, Some(reason));
     if paid {

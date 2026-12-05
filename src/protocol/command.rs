@@ -1,6 +1,6 @@
 //! RPC commands and their input/acceptance enums.
-use super::ImageContent;
 use serde::{Deserialize, Serialize};
+use std::fs::File;
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -40,37 +40,59 @@ pub enum QueuedInputDisposition {
     Queued,
     Handled,
 }
-/// IDs are assigned by PiClient, never by callers of Command.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(tag = "type", rename_all = "snake_case")]
+/// Stable file range. The caller must keep the opened file's contents stable
+/// until submission finishes. Reading starts at offset, not the handle's cursor.
+pub struct FileImage {
+    pub file: File,
+    pub offset: u64,
+    pub len: u64,
+}
+
+/// Source for an inline Pi RPC image; no path or URL is sent to Pi.
+pub enum ImageSource {
+    Base64(String),
+    File(FileImage),
+}
+
+pub struct InputImage {
+    pub mime_type: String,
+    pub source: ImageSource,
+}
+
+#[derive(Default)]
+pub struct UserInput {
+    pub message: String,
+    pub images: Option<Vec<InputImage>>,
+}
+impl UserInput {
+    pub fn text(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            images: None,
+        }
+    }
+}
+
+/// Local submission intent. The wire representation is private.
 pub enum Command {
-    #[serde(rename_all = "camelCase")]
     Prompt {
-        message: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        images: Option<Vec<ImageContent>>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        input: UserInput,
         streaming_behavior: Option<StreamingBehavior>,
     },
     Steer {
-        message: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        images: Option<Vec<ImageContent>>,
+        input: UserInput,
     },
     FollowUp {
-        message: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        images: Option<Vec<ImageContent>>,
+        input: UserInput,
     },
     Abort,
     ClearQueue,
-    #[serde(rename_all = "camelCase")]
+
     NewSession {
-        #[serde(default, skip_serializing_if = "Option::is_none")]
         parent_session: Option<String>,
     },
     GetState,
-    #[serde(rename_all = "camelCase")]
+
     SetModel {
         provider: String,
         model_id: String,
@@ -88,9 +110,8 @@ pub enum Command {
     SetFollowUpMode {
         mode: QueueMode,
     },
-    #[serde(rename_all = "camelCase")]
+
     Compact {
-        #[serde(default, skip_serializing_if = "Option::is_none")]
         custom_instructions: Option<String>,
     },
     SetAutoCompaction {
@@ -100,31 +121,29 @@ pub enum Command {
         enabled: bool,
     },
     AbortRetry,
-    #[serde(rename_all = "camelCase")]
+
     Bash {
         command: String,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+
         exclude_from_context: Option<bool>,
     },
     AbortBash,
     GetSessionStats,
-    #[serde(rename_all = "camelCase")]
+
     ExportHtml {
-        #[serde(default, skip_serializing_if = "Option::is_none")]
         output_path: Option<String>,
     },
-    #[serde(rename_all = "camelCase")]
+
     SwitchSession {
         session_path: String,
     },
-    #[serde(rename_all = "camelCase")]
+
     Fork {
         entry_id: String,
     },
     Clone,
     GetForkMessages,
     GetEntries {
-        #[serde(default, skip_serializing_if = "Option::is_none")]
         since: Option<String>,
     },
     GetTree,

@@ -485,7 +485,7 @@ async fn run(options: ProcessOptions, policy: Option<UiPolicy>) -> pi_rpc::Resul
             )?;
         }
     }
-    outcome.map_err(|_| Error::Timeout)??;
+    outcome.map_err(|_| Error::Transport("local acceptance wait timed out".into()))??;
     check(
         reason == Error::ProcessExit(Some(0)) && terminal == Some(reason),
         "unclean Pi exit or terminal delivery",

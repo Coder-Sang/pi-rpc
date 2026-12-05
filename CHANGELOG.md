@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — Unreleased
+
+- Add file-backed input and chunked JSONL emission for the single typed submission API. Pi wire framing and supported Pi releases are unchanged.
+- Separate optional inbound and outbound record caps from writer residency and FIFO capacity; skip outbound sizing when disabled.
+- Compact small commands and UI replies before enqueue, and delegate pre-open descriptor limits to callers.
+- Carry submission deadlines into the writer; distinguish confirmed no delivery, uncertain delivery, and Pi rejection. See the [migration guide](docs/migration-0.4.md).
+
 ## 0.3.2 — 2026-11-11
 
 ### Changed

@@ -1,7 +1,7 @@
 //! Iterative cleanup for caller-created JSON owned by library operations.
 use crate::{
     json,
-    protocol::{Command, Extra, Message},
+    protocol::{Extra, Message},
 };
 
 pub(crate) trait Cleanup {
@@ -35,26 +35,11 @@ pub(crate) fn extra(extra: &mut Extra) {
         json::drop_value(value);
     }
 }
-impl Cleanup for Command {
-    fn cleanup(&mut self) {
-        match self {
-            Command::Prompt { images, .. }
-            | Command::Steer { images, .. }
-            | Command::FollowUp { images, .. } => {
-                for image in images.iter_mut().flatten() {
-                    extra(&mut image.extra);
-                }
-            }
-            _ => {}
-        }
-    }
-}
 impl Cleanup for Message {
     fn cleanup(&mut self) {
         extra(&mut self.fields);
     }
 }
-#[cfg(feature = "session_file")]
 impl Cleanup for crate::protocol::MessageContent {
     fn cleanup(&mut self) {
         use crate::protocol::ContentBlock;
@@ -77,7 +62,6 @@ impl Cleanup for crate::protocol::MessageContent {
         }
     }
 }
-#[cfg(feature = "session_file")]
 impl Cleanup for crate::protocol::SessionEntry {
     fn cleanup(&mut self) {
         use crate::protocol::EntryData;
@@ -111,20 +95,11 @@ impl Cleanup for crate::protocol::SessionEntry {
         }
     }
 }
-#[cfg(feature = "session_file")]
 impl Cleanup for crate::session_file::SessionFile {
     fn cleanup(&mut self) {
         extra(&mut self.header.extra);
         for entry in &mut self.entries {
             entry.cleanup();
-        }
-    }
-}
-
-impl Cleanup for Option<Vec<crate::protocol::ImageContent>> {
-    fn cleanup(&mut self) {
-        for image in self.iter_mut().flatten() {
-            extra(&mut image.extra);
         }
     }
 }

@@ -29,7 +29,7 @@ async fn wait_for(
         Err(Error::Eof)
     })
     .await
-    .map_err(|_| Error::Timeout)?
+    .map_err(|_| Error::Transport("local acceptance wait timed out".into()))?
 }
 
 fn has_user(messages: &Messages, marker: &str) -> bool {
@@ -49,10 +49,13 @@ async fn exercise(
     client.set_model("anthropic", "claude-opus-4-6").await?;
     client.set_thinking_level(ThinkingLevel::Off).await?;
     client
-        .command(Command::SetAutoRetry { enabled: false })
+        .command(Command::SetAutoRetry { enabled: false }, Default::default())
         .await?;
     client
-        .command(Command::SetAutoCompaction { enabled: false })
+        .command(
+            Command::SetAutoCompaction { enabled: false },
+            Default::default(),
+        )
         .await?;
     let commands = client.get_commands().await?;
     assert!(!commands.commands.iter().any(|c| c.name == "unexpected"));
@@ -156,7 +159,12 @@ async fn exercise(
     let original = client.get_state().await?;
     let original_file = original.session_file.expect("persistent original session");
     let entries_before = client.get_entries(None).await?.entries.len();
-    let compact: CompactionResult = client.typed(Command::Compact { custom_instructions: Some("Summarize very briefly, retain the RPC acceptance markers, no more than 150 words.".into()) }).await?;
+    let compact: CompactionResult = client
+        .compact(Some(
+            "Summarize very briefly, retain the RPC acceptance markers, no more than 150 words."
+                .into(),
+        ))
+        .await?;
     assert!(!compact.summary.trim().is_empty());
     assert!(compact.tokens_before > 0.0);
     let entries = client.get_entries(None).await?;
@@ -238,11 +246,7 @@ async fn verify_fork_and_switch(
             .iter()
             .any(|m| m.role == "user")
     );
-    let switched: SessionChange = client
-        .typed(Command::SwitchSession {
-            session_path: original_file.to_owned(),
-        })
-        .await?;
+    let switched: SessionChange = client.switch_session(original_file.to_owned()).await?;
     assert!(!switched.cancelled);
     assert_eq!(client.get_state().await?.session_id, original_id);
     assert_eq!(&client.get_messages().await?, expected_messages);
@@ -326,7 +330,7 @@ async fn main() -> pi_rpc::Result<()> {
     let reason = process.close().await;
     let terminal = consumer.await.unwrap();
     outcome
-        .map_err(|_| Error::Timeout)?
+        .map_err(|_| Error::Transport("local acceptance wait timed out".into()))?
         .map_err(|_| Error::Protocol("live acceptance task failed".into()))??;
     assert_eq!(reason, Error::ProcessExit(Some(0)));
     assert_eq!(terminal, Some(reason));

@@ -66,14 +66,16 @@ async fn main() -> pi_rpc::Result<()> {
         if compact_requested {
             client.set_model("anthropic", "claude-opus-4-6").await?;
             let result: CompactionResult = client
-                .command_with_timeout(
+                .command(
                     Command::Compact {
                         custom_instructions: Some(
                             "Keep the RPC acceptance markers. Summarize in at most 100 words."
                                 .into(),
                         ),
                     },
-                    std::time::Duration::from_secs(180),
+                    pi_rpc::CallOptions {
+                        timeout: Some(std::time::Duration::from_secs(180)),
+                    },
                 )
                 .await?
                 .decode()?;
@@ -103,9 +105,12 @@ async fn main() -> pi_rpc::Result<()> {
             "existing conversation or compaction projection required"
         );
         client
-            .command(Command::SetSessionName {
-                name: "PI_SESSION_RPC_OK".into(),
-            })
+            .command(
+                Command::SetSessionName {
+                    name: "PI_SESSION_RPC_OK".into(),
+                },
+                Default::default(),
+            )
             .await?;
         assert_eq!(
             client.get_state().await?.session_name.as_deref(),
@@ -113,9 +118,7 @@ async fn main() -> pi_rpc::Result<()> {
         );
         let output = root.join("acceptance-export.html");
         let exported: ExportPath = client
-            .typed(Command::ExportHtml {
-                output_path: Some(output.to_string_lossy().into()),
-            })
+            .export_html(Some(output.to_string_lossy().into()))
             .await?;
         assert_eq!(PathBuf::from(exported.path), output);
         let html = std::fs::read_to_string(output).unwrap();
@@ -124,16 +127,12 @@ async fn main() -> pi_rpc::Result<()> {
             "PASS set_session_name and actual HTML export, bytes={}",
             html.len()
         );
-        let cloned: SessionChange = client.typed(Command::Clone).await?;
+        let cloned: SessionChange = client.clone_session().await?;
         assert!(!cloned.cancelled);
         assert_ne!(client.get_state().await?.session_id, before.session_id);
         assert_eq!(client.get_messages().await?, messages);
         println!("PASS clone creates new session and preserves complete history");
-        let switch: SessionChange = client
-            .typed(Command::SwitchSession {
-                session_path: original_file.clone(),
-            })
-            .await?;
+        let switch: SessionChange = client.switch_session(original_file.clone()).await?;
         assert!(!switch.cancelled);
         assert_eq!(client.get_state().await?.session_id, before.session_id);
         assert_eq!(
@@ -157,19 +156,11 @@ async fn main() -> pi_rpc::Result<()> {
         println!(
             "PASS fork selected native user entry and returned text, branch excludes selected input"
         );
-        let new: SessionChange = client
-            .typed(Command::NewSession {
-                parent_session: Some(original_file.clone()),
-            })
-            .await?;
+        let new: SessionChange = client.new_session(Some(original_file.clone())).await?;
         assert!(!new.cancelled);
         assert_ne!(client.get_state().await?.session_id, before.session_id);
         assert!(client.get_messages().await?.messages.is_empty());
-        let switch: SessionChange = client
-            .typed(Command::SwitchSession {
-                session_path: original_file,
-            })
-            .await?;
+        let switch: SessionChange = client.switch_session(original_file).await?;
         assert!(!switch.cancelled);
         assert_eq!(client.get_messages().await?, messages);
         let entries = client.get_entries(None).await?;
@@ -190,7 +181,7 @@ async fn main() -> pi_rpc::Result<()> {
     let reason = process.close().await;
     let (terminal, compaction_completed) = consumer.await.unwrap();
     let compact_requested = outcome
-        .map_err(|_| Error::Timeout)?
+        .map_err(|_| Error::Transport("local acceptance wait timed out".into()))?
         .map_err(|_| Error::Protocol("session acceptance task failed".into()))??;
     assert_eq!(reason, Error::ProcessExit(Some(0)));
     assert_eq!(terminal, Some(reason));

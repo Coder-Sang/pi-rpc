@@ -8,10 +8,11 @@ A bounded, asynchronous Tokio JSONL client with versioned protocol types for Pi.
 
 | Version | Pi support | Minimum Rust |
 |---|---|---|
+| **0.4.0** (unreleased) | **>=1.3.0, <=1.5.2**, streaming input | **1.88**, edition 2024 |
 | **0.3.2** | **>=1.3.0, <=1.5.2**, versioned API below | **1.88**, edition 2024 |
 | **0.2.2** | **>=1.1.0, <=1.4.0**, previous API | **1.88**, edition 2024 |
 
-Version 0.3 introduces explicit protocol types and a source-breaking migration from 0.2. The badges describe registry packages, hosted API documentation and committed main. See [migration](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/migration-0.3.md), [changelog](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/CHANGELOG.md) and [verification](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/verification.md).
+Version 0.4 changes the Rust input API without changing Pi JSONL. See the [0.4 migration guide](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.0/docs/migration-0.4.md). The badges describe registry packages, hosted API documentation and committed main. See [migration](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/migration-0.3.md), [changelog](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/CHANGELOG.md) and [verification](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/verification.md).
 
 ## Installation and features
 
@@ -19,7 +20,7 @@ Use Rust **1.88+** and install a supported Pi release separately:
 
 ```toml
 [dependencies]
-pi-rpc = "0.3.2"
+pi-rpc = "0.4.0"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
@@ -89,7 +90,7 @@ Run `cargo run --example injected --no-default-features --features pi_1_4` for a
 - Choose `UiPolicy::Manual` before connecting to answer dialogs. The default cancels dialogs and still delivers their events. One-way UI notifications receive no reply.
 - Keep the connection/process owner alive. Dropping a client clone is inert; dropping an owner stops I/O and a local process owner also signals child termination. Explicit close/termination waits for cleanup while the runtime lives.
 - `clear_queue`, `abort`, orderly `close` and forced `terminate` have separate meanings. Cancelled or timed-out commands can have uncertain outcomes; the SDK does not automatically retry them.
-- Defaults are 32 MiB per JSON record, 64 MiB of writer bytes, 128 MiB of queued event wire bytes, 128 pending commands, 128 writer records and 1,024 events. `Config` adjusts these limits. JSON depth is fixed at 512 containers. Wire budgets do not bound process memory.
+- Inbound and outbound JSON records have independent 32 MiB defaults; either can be disabled with `None`. The writer separately bounds retained inputs (64 MiB) and queued records; callers own file-handle limits. File input is encoded in chunks without creating a complete Base64 copy; Pi still parses a complete JSONL record. JSON depth is fixed at 512 containers. These budgets do not bound process memory.
 - Malformed/oversized inbound records and event overflow terminate the connection. Buffered events drain before one terminal error, followed by `None`. Model errors remain ordinary message outcomes.
 
 ## Native sessions

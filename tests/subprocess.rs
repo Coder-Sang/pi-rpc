@@ -17,7 +17,12 @@ async fn child_exit_with_descendant_holding_stdout_resolves_pending_and_owner() 
             .unwrap(),
         Error::ProcessExit(Some(9))
     );
-    assert_eq!(command.await.unwrap(), Err(Error::ProcessExit(Some(9))));
+    assert_eq!(
+        command.await.unwrap(),
+        Err(Error::OutcomeUnknown(
+            Error::ProcessExit(Some(9)).to_string()
+        ))
+    );
     p.close().await;
 }
 #[cfg(unix)]

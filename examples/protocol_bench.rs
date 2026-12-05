@@ -2,7 +2,7 @@
 use pi_rpc::{
     Pi14,
     codec::{self, JsonlReader},
-    protocol::{Command, MessageContent, decode_record},
+    protocol::{MessageContent, decode_record},
     session_file::{SessionFileBuilder, user_message},
 };
 use std::{hint::black_box, time::Instant};
@@ -32,11 +32,7 @@ async fn main() -> pi_rpc::Result<()> {
         samples.push(started.elapsed().as_nanos());
     }
     report("event_parse_decode_drop", 10_000, samples);
-    let command = Command::Prompt {
-        message: "synthetic text".repeat(256),
-        images: None,
-        streaming_behavior: None,
-    };
+    let command = serde_json::json!({"type": "prompt", "message": "synthetic text".repeat(256)});
     let mut samples = Vec::new();
     for _ in 0..SAMPLES {
         let started = Instant::now();

@@ -6,58 +6,59 @@ use serde_json::Value;
 
 impl<P: PiProtocol> PiClient<P> {
     pub async fn prompt(&self, message: impl Into<String>) -> Result<PromptDisposition> {
+        self.prompt_with(message, None, None).await
+    }
+    pub async fn prompt_with(
+        &self,
+        message: impl Into<String>,
+        images: Option<Vec<InputImage>>,
+        streaming_behavior: Option<StreamingBehavior>,
+    ) -> Result<PromptDisposition> {
         Ok(self
             .typed::<Disposition<PromptDisposition>>(Command::Prompt {
-                message: message.into(),
-                images: None,
-                streaming_behavior: None,
+                input: UserInput {
+                    message: message.into(),
+                    images,
+                },
+                streaming_behavior,
             })
             .await?
             .disposition)
     }
-    pub fn prompt_with(
+    pub async fn steer(
         &self,
         message: impl Into<String>,
-        images: Option<Vec<ImageContent>>,
-        streaming_behavior: Option<StreamingBehavior>,
-    ) -> impl std::future::Future<Output = Result<PromptDisposition>> + Send {
-        let images = crate::owned::Owned::new(images);
-        let message = message.into();
-        let response = self.typed::<Disposition<PromptDisposition>>(Command::Prompt {
-            message,
-            images: images.take(),
-            streaming_behavior,
-        });
-        async move { Ok(response.await?.disposition) }
+        images: Option<Vec<InputImage>>,
+    ) -> Result<QueuedInputDisposition> {
+        Ok(self
+            .typed::<Disposition<QueuedInputDisposition>>(Command::Steer {
+                input: UserInput {
+                    message: message.into(),
+                    images,
+                },
+            })
+            .await?
+            .disposition)
     }
-    pub fn steer(
+    pub async fn follow_up(
         &self,
         message: impl Into<String>,
-        images: Option<Vec<ImageContent>>,
-    ) -> impl std::future::Future<Output = Result<QueuedInputDisposition>> + Send {
-        let images = crate::owned::Owned::new(images);
-        let message = message.into();
-        let response = self.typed::<Disposition<QueuedInputDisposition>>(Command::Steer {
-            message,
-            images: images.take(),
-        });
-        async move { Ok(response.await?.disposition) }
-    }
-    pub fn follow_up(
-        &self,
-        message: impl Into<String>,
-        images: Option<Vec<ImageContent>>,
-    ) -> impl std::future::Future<Output = Result<QueuedInputDisposition>> + Send {
-        let images = crate::owned::Owned::new(images);
-        let message = message.into();
-        let response = self.typed::<Disposition<QueuedInputDisposition>>(Command::FollowUp {
-            message,
-            images: images.take(),
-        });
-        async move { Ok(response.await?.disposition) }
+        images: Option<Vec<InputImage>>,
+    ) -> Result<QueuedInputDisposition> {
+        Ok(self
+            .typed::<Disposition<QueuedInputDisposition>>(Command::FollowUp {
+                input: UserInput {
+                    message: message.into(),
+                    images,
+                },
+            })
+            .await?
+            .disposition)
     }
     pub async fn abort(&self) -> Result<()> {
-        self.command(Command::Abort).await.map(|_| ())
+        self.command(Command::Abort, Default::default())
+            .await
+            .map(|_| ())
     }
     pub async fn clear_queue(&self) -> Result<Queue> {
         self.typed(Command::ClearQueue).await
@@ -133,7 +134,7 @@ impl<P: PiProtocol> PiClient<P> {
         self.typed(Command::GetAvailableModels).await
     }
     pub async fn set_thinking_level(&self, level: ThinkingLevel) -> Result<()> {
-        self.command(Command::SetThinkingLevel { level })
+        self.command(Command::SetThinkingLevel { level }, Default::default())
             .await
             .map(|_| ())
     }
@@ -144,30 +145,34 @@ impl<P: PiProtocol> PiClient<P> {
         self.typed(Command::GetAvailableThinkingLevels).await
     }
     pub async fn set_steering_mode(&self, mode: QueueMode) -> Result<()> {
-        self.command(Command::SetSteeringMode { mode })
+        self.command(Command::SetSteeringMode { mode }, Default::default())
             .await
             .map(|_| ())
     }
     pub async fn set_follow_up_mode(&self, mode: QueueMode) -> Result<()> {
-        self.command(Command::SetFollowUpMode { mode })
+        self.command(Command::SetFollowUpMode { mode }, Default::default())
             .await
             .map(|_| ())
     }
     pub async fn set_auto_compaction(&self, enabled: bool) -> Result<()> {
-        self.command(Command::SetAutoCompaction { enabled })
+        self.command(Command::SetAutoCompaction { enabled }, Default::default())
             .await
             .map(|_| ())
     }
     pub async fn set_auto_retry(&self, enabled: bool) -> Result<()> {
-        self.command(Command::SetAutoRetry { enabled })
+        self.command(Command::SetAutoRetry { enabled }, Default::default())
             .await
             .map(|_| ())
     }
     pub async fn abort_retry(&self) -> Result<()> {
-        self.command(Command::AbortRetry).await.map(|_| ())
+        self.command(Command::AbortRetry, Default::default())
+            .await
+            .map(|_| ())
     }
     pub async fn abort_bash(&self) -> Result<()> {
-        self.command(Command::AbortBash).await.map(|_| ())
+        self.command(Command::AbortBash, Default::default())
+            .await
+            .map(|_| ())
     }
     pub async fn export_html(&self, output_path: Option<String>) -> Result<ExportPath> {
         self.typed(Command::ExportHtml { output_path }).await
@@ -179,8 +184,11 @@ impl<P: PiProtocol> PiClient<P> {
         self.typed(Command::GetLastAssistantText).await
     }
     pub async fn set_session_name(&self, name: impl Into<String>) -> Result<()> {
-        self.command(Command::SetSessionName { name: name.into() })
-            .await
-            .map(|_| ())
+        self.command(
+            Command::SetSessionName { name: name.into() },
+            Default::default(),
+        )
+        .await
+        .map(|_| ())
     }
 }
