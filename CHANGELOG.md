@@ -1,10 +1,9 @@
 # Changelog
 
-## 0.4.0 — Unreleased
+## 0.4.0 — 2026-12-07
 
 - Extend Pi support through **1.8.0** with independently selectable Pi16, Pi17 and Pi18 profiles. Default protocol features move from Pi14/Pi15 to Pi17/Pi18; Pi13 through Pi16 are opt-in. Keep the 1.3.0 minimum, old fixed ranges (including the former 1.5.2 cap) and exact locks.
 - Decode the optional `fullOutputError` diagnostic from Pi 1.6.1+ bash results.
-
 - Add file-backed input and chunked JSONL emission for the single typed submission API. Pi wire framing is unchanged.
 - Separate optional inbound and outbound record caps from writer residency and FIFO capacity; skip outbound sizing when disabled.
 - Compact small commands and UI replies before enqueue, and delegate pre-open descriptor limits to callers.
