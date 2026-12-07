@@ -158,20 +158,20 @@ class DocumentChecks(unittest.TestCase):
 
 class RustdocChecks(unittest.TestCase):
     def test_readme_example_tracks_available_reexports(self):
-        for process, pi15 in [(False, False), (True, False), (False, True), (True, True)]:
-            with self.subTest(process=process, pi15=pi15):
+        for process, pi18 in [(False, False), (True, False), (False, True), (True, True)]:
+            with self.subTest(process=process, pi18=pi18):
                 exports = ('<a id="reexport.PiProcess"></a>' if process else '') + (
-                    '<a id="reexport.Pi15"></a>' if pi15 else '')
+                    '<a id="reexport.Pi18"></a>' if pi18 else '')
                 example = '<pre><code>async fn inspect_session() {}</code></pre>'
-                self.index.write_text(exports + (example if process and pi15 else ''), encoding="utf-8")
-                self.assertEqual(check_readme_rustdoc(self.root), process and pi15)
-                self.index.write_text(exports + ('' if process and pi15 else example), encoding="utf-8")
-                with self.assertRaisesRegex(CheckError, "available Pi15/process APIs"):
+                self.index.write_text(exports + (example if process and pi18 else ''), encoding="utf-8")
+                self.assertEqual(check_readme_rustdoc(self.root), process and pi18)
+                self.index.write_text(exports + ('' if process and pi18 else example), encoding="utf-8")
+                with self.assertRaisesRegex(CheckError, "available Pi18/process APIs"):
                     check_readme_rustdoc(self.root)
 
     def test_readme_example_rejects_caller_feature_gate(self):
-        self.index.write_text('<a id="reexport.PiProcess"></a><a id="reexport.Pi15"></a>'
-                              '<pre><code>#[cfg(all(feature = &quot;subprocess&quot;, feature = &quot;pi_1_5&quot;))]\n'
+        self.index.write_text('<a id="reexport.PiProcess"></a><a id="reexport.Pi18"></a>'
+                              '<pre><code>#[cfg(all(feature = &quot;subprocess&quot;, feature = &quot;pi_1_8&quot;))]\n'
                               'async fn inspect_session() {}</code></pre>', encoding="utf-8")
         with self.assertRaisesRegex(CheckError, "caller feature gates"):
             check_readme_rustdoc(self.root)
@@ -297,8 +297,8 @@ class PackageChecks(unittest.TestCase):
     def test_protocol_features_reject_removed_profiles_changed_defaults_and_dependencies(self):
         document = {"features": PROTOCOL_FEATURES}
         check_protocol_features(document, "fixture")
-        mutations = [{}, PROTOCOL_FEATURES | {"default": ["subprocess", "pi_1_5"]},
-                     PROTOCOL_FEATURES | {"default": ["subprocess", "pi_1_3", "pi_1_4", "pi_1_5"]},
+        mutations = [{}, PROTOCOL_FEATURES | {"default": ["subprocess", "pi_1_8"]},
+                     PROTOCOL_FEATURES | {"default": ["subprocess", "pi_1_3", "pi_1_7", "pi_1_8"]},
                      PROTOCOL_FEATURES | {"pi_1_4": ["pi_1_5"]},
                      {key: value for key, value in PROTOCOL_FEATURES.items() if key != "pi_1_3"}]
         for features in mutations:
@@ -318,8 +318,8 @@ class PackageChecks(unittest.TestCase):
                     b'categories=["asynchronous","api-bindings"]\n'
                     b'exclude=["/.github/"]\n'
                     b'[package.metadata.docs.rs]\nall-features=true\n'
-                    b'[features]\ndefault=["subprocess","pi_1_4","pi_1_5"]\n'
-                    b'subprocess=["tokio/process"]\nsession_file=[]\npi_1_3=[]\npi_1_4=[]\npi_1_5=[]\n')
+                    b'[features]\ndefault=["subprocess","pi_1_7","pi_1_8"]\n'
+                    b'subprocess=["tokio/process"]\nsession_file=[]\npi_1_3=[]\npi_1_4=[]\npi_1_5=[]\npi_1_6=[]\npi_1_7=[]\npi_1_8=[]\n')
         self.files.update({"Cargo.toml": manifest, "Cargo.toml.orig": manifest,
                            ".gitignore": (ROOT / ".gitignore").read_bytes(),
                            "LICENSE": (ROOT / "LICENSE").read_bytes(),
@@ -328,8 +328,11 @@ class PackageChecks(unittest.TestCase):
                                         b'```rust,no_run\nasync fn inspect_session() {}\n```\n',
                            "docs/compatibility.md": b"# Scope\n",
                            ".cargo_vcs_info.json": json.dumps({"git": {"sha1": "expected"}}).encode()})
-        notice = (ROOT / "THIRD_PARTY_NOTICES.md").read_bytes().partition(b"```text\n")[2].partition(b"\n```")[0]
-        self.files["THIRD_PARTY_NOTICES.md"] = b"```text\n" + notice + b"\n```\n"
+        notice_blocks = (ROOT / "THIRD_PARTY_NOTICES.md").read_bytes().split(b"```text\n")[1:]
+        self.files["THIRD_PARTY_NOTICES.md"] = b"\n".join(
+            b"```text\n" + block.partition(b"\n```")[0] + b"\n```\n"
+            for block in notice_blocks
+        )
 
     def write_archive(self, extras=()):
         with tarfile.open(self.archive, "w:gz") as archive:

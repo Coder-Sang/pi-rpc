@@ -31,12 +31,12 @@ for configuration in default all none session_only; do
   RUSTDOCFLAGS='-D warnings' cargo doc --locked ${flags[@]+"${flags[@]}"} --no-deps
   "$python_command" scripts/check-rustdoc.py
 done
-for features in subprocess,pi_1_4 pi_1_5; do
+for features in subprocess,pi_1_4 pi_1_5 pi_1_6 pi_1_7 pi_1_8; do
   cargo test --locked --no-default-features --features "$features" --doc
   RUSTDOCFLAGS='-D warnings' cargo doc --locked --no-default-features --features "$features" --no-deps
   "$python_command" scripts/check-rustdoc.py
 done
-cargo run --locked --example injected --no-default-features --features pi_1_4
+cargo run --locked --example injected --no-default-features --features pi_1_8
 cargo run --locked --example injected --all-features
 cargo run --locked --example native_session --no-default-features --features session_file
 cargo run --locked --example native_session --all-features
@@ -46,6 +46,8 @@ case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*) fake="${fake}.exe" ;;
 esac
 rustc --edition=2024 tests/fixtures/fake_pi.rs -o "$fake"
+# The shared fake still defaults to Pi 1.4 for legacy test fixtures.
+printf '%s\n' 1.8.0 >"${fake%.exe}.version"
 # Native Windows programs need a drive-qualified path, not an MSYS /c/... path.
 if command -v cygpath >/dev/null 2>&1; then
   fake=$(cygpath -m "$fake")

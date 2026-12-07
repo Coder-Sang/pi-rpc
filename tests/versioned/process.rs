@@ -2,9 +2,23 @@ use super::*;
 #[path = "bolt.rs"]
 mod bolt;
 use pi_rpc::{AutoProcess, ProcessOptions, VersionSource};
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 use pi_rpc::{PiClient, PiEvents, PiProcess, PiProtocol};
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 use std::time::Duration;
 #[path = "../support/fake_process.rs"]
 mod fake_process;
@@ -51,7 +65,10 @@ fn none_enabled() -> bool {
     !cfg!(any(
         feature = "pi_1_3",
         feature = "pi_1_4",
-        feature = "pi_1_5"
+        feature = "pi_1_5",
+        feature = "pi_1_6",
+        feature = "pi_1_7",
+        feature = "pi_1_8"
     ))
 }
 
@@ -74,11 +91,25 @@ async fn assert_reaped(pid: u32) {
     .unwrap();
 }
 
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 trait ReadyEvent {
     fn pid(self) -> u32;
 }
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 macro_rules! ready_event {
     ($module:ident) => {
         impl ReadyEvent for pi_rpc::protocol::$module::Event {
@@ -98,8 +129,21 @@ ready_event!(v1_3);
 ready_event!(v1_4);
 #[cfg(feature = "pi_1_5")]
 ready_event!(v1_5);
+#[cfg(feature = "pi_1_6")]
+ready_event!(v1_6);
+#[cfg(feature = "pi_1_7")]
+ready_event!(v1_7);
+#[cfg(feature = "pi_1_8")]
+ready_event!(v1_8);
 
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 async fn ready<P: PiProtocol>(events: &mut PiEvents<P>, executable: &std::path::Path) -> u32
 where
     P::Event: ReadyEvent,
@@ -128,7 +172,14 @@ where
     }
     result.unwrap().unwrap().unwrap().pid()
 }
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 async fn finish<P: PiProtocol>(
     client: PiClient<P>,
     mut events: PiEvents<P>,
@@ -192,6 +243,33 @@ async fn finish_auto(
             assert!(matches!(version, "1.5.0" | "1.5.1" | "1.5.2"));
             finish(client, events, process, version, source, _executable).await;
         }
+        #[cfg(feature = "pi_1_6")]
+        AutoProcess::V1_6 {
+            client,
+            events,
+            process,
+        } => {
+            assert!(version.starts_with("1.6."));
+            finish(client, events, process, version, source, _executable).await;
+        }
+        #[cfg(feature = "pi_1_7")]
+        AutoProcess::V1_7 {
+            client,
+            events,
+            process,
+        } => {
+            assert!(version.starts_with("1.7."));
+            finish(client, events, process, version, source, _executable).await;
+        }
+        #[cfg(feature = "pi_1_8")]
+        AutoProcess::V1_8 {
+            client,
+            events,
+            process,
+        } => {
+            assert!(version.starts_with("1.8."));
+            finish(client, events, process, version, source, _executable).await;
+        }
         _ => panic!("unexpected protocol variant"),
     }
 }
@@ -206,6 +284,10 @@ async fn auto_probed_and_declared_versions_respect_enabled_features() {
         ("1.5.0", cfg!(feature = "pi_1_5"), "pi_1_5"),
         ("1.5.1", cfg!(feature = "pi_1_5"), "pi_1_5"),
         ("1.5.2", cfg!(feature = "pi_1_5"), "pi_1_5"),
+        ("1.6.0", cfg!(feature = "pi_1_6"), "pi_1_6"),
+        ("1.6.1", cfg!(feature = "pi_1_6"), "pi_1_6"),
+        ("1.7.0", cfg!(feature = "pi_1_7"), "pi_1_7"),
+        ("1.8.0", cfg!(feature = "pi_1_8"), "pi_1_8"),
     ] {
         for probed in [false, true] {
             let (_root, options) = prepare(version, !probed, "normal");
@@ -252,7 +334,7 @@ async fn auto_skip_validates_declarations_and_expectations_before_children() {
         "",
         "1.3",
         "1.2.10",
-        "1.5.3",
+        "1.8.1",
         " 1.5.0",
         "1.5.0\n",
         "01.5.0",
@@ -301,7 +383,7 @@ async fn auto_invalid_expectations_reject_before_probing() {
         ">=1.1.0, <=1.2.0",
         "1.2.0",
         ">=1.3.0,<=1.5.0",
-        "1.5.3",
+        "1.8.1",
     ] {
         let (_root, mut options) = prepare("1.5.0", false, "normal");
         let path = options.executable.clone();

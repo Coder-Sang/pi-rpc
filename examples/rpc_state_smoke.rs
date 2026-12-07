@@ -4,9 +4,9 @@
 //! Prepare opaque private auth/models copies in root/agent if needed. Bash-only
 //! persistence was observed with Pi 1.2.0; export/clone/switch are native boundaries.
 //! Pi itself owns configuration/authentication. This example never reads either.
-type PiClient = pi_rpc::PiClient<pi_rpc::Pi15>;
-type PiProcess = pi_rpc::PiProcess<pi_rpc::Pi15>;
-use pi_rpc::protocol::v1_5::{Event, KnownEvent};
+type PiClient = pi_rpc::PiClient<pi_rpc::Pi18>;
+type PiProcess = pi_rpc::PiProcess<pi_rpc::Pi18>;
+use pi_rpc::protocol::v1_8::{Event, KnownEvent};
 use pi_rpc::{
     Config, Error, ProcessOptions,
     protocol::{QueueMode, SessionTreeNode, ThinkingLevel},

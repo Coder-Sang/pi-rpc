@@ -8,7 +8,7 @@ A bounded, asynchronous Tokio JSONL client with versioned protocol types for Pi.
 
 | Version | Pi support | Minimum Rust |
 |---|---|---|
-| **0.4.0** (unreleased) | **>=1.3.0, <=1.5.2**, streaming input | **1.88**, edition 2024 |
+| **0.4.0** (unreleased) | **>=1.3.0, <=1.8.0**, streaming input | **1.88**, edition 2024 |
 | **0.3.2** | **>=1.3.0, <=1.5.2**, previous versioned API | **1.88**, edition 2024 |
 | **0.2.2** | **>=1.1.0, <=1.4.0**, previous API | **1.88**, edition 2024 |
 
@@ -30,22 +30,25 @@ For the published 0.3 API, use `pi-rpc = "0.3.2"` and the [0.3.2 README](https:/
 |---|---|---|
 | `subprocess` | Yes | Local process APIs and supervision |
 | `pi_1_3` | No | `Pi13` and `protocol::v1_3` for Pi 1.3.x |
-| `pi_1_4` | Yes | `Pi14` and `protocol::v1_4` for Pi 1.4.x |
-| `pi_1_5` | Yes | `Pi15` and `protocol::v1_5`, Pi 1.5.0–1.5.2 |
+| `pi_1_4` | No | `Pi14` and `protocol::v1_4` for Pi 1.4.x |
+| `pi_1_5` | No | `Pi15` and `protocol::v1_5`, Pi 1.5.x |
+| `pi_1_6` | No | `Pi16` and `protocol::v1_6`, Pi 1.6.x |
+| `pi_1_7` | Yes | `Pi17` and `protocol::v1_7`, Pi 1.7.x |
+| `pi_1_8` | Yes | `Pi18` and `protocol::v1_8`, Pi 1.8.0 |
 | `session_file` | No | Native v3 parsing, encoding and `SessionFileBuilder` |
 
-Protocol features are additive. All connections must also satisfy the global 1.3.0–1.5.2 range. For Transport-only Pi 1.4, use `default-features = false, features = ["pi_1_4"]`. Native sessions and JSONL codec utilities work without a protocol feature; connecting requires one. No protocol feature changes another version's event type.
+Protocol features are additive. All connections must also satisfy the global 1.3.0–1.8.0 range. For a local Pi 1.8 process, compile only that profile with `default-features = false, features = ["subprocess", "pi_1_8"]`. For Transport-only Pi 1.4, use `default-features = false, features = ["pi_1_4"]`. Auto selection considers only enabled profiles; `expected_version` does not control compilation. Native sessions and JSONL codec utilities work without a protocol feature; connecting requires one. No protocol feature changes another version's event type.
 
 ## Typed local process
 
-The following example uses the **0.3 API** and the dependency's default features. Your application does not need a local `[features]` table. Select the protocol explicitly; consume events before submitting commands:
+The following example uses the **0.4 API** and the dependency's default features. Your application does not need a local `[features]` table. Select the protocol explicitly; consume events before submitting commands:
 
 ```rust,no_run
 async fn inspect_session() -> pi_rpc::Result<()> {
-    use pi_rpc::{Pi15, PiProcess, ProcessOptions};
-    use pi_rpc::protocol::v1_5::{Event, KnownEvent};
+    use pi_rpc::{Pi18, PiProcess, ProcessOptions};
+    use pi_rpc::protocol::v1_8::{Event, KnownEvent};
 
-    let (client, mut events, mut process) = PiProcess::<Pi15>::spawn(ProcessOptions {
+    let (client, mut events, mut process) = PiProcess::<Pi18>::spawn(ProcessOptions {
         executable: "/absolute/path/to/pi".into(),
         args: vec!["--no-session".into()],
         ..Default::default()
@@ -53,7 +56,7 @@ async fn inspect_session() -> pi_rpc::Result<()> {
     let consumer = tokio::spawn(async move {
         while let Some(record) = events.recv().await {
             match record {
-                Ok(Event::Known(KnownEvent::AgentStart)) => { /* Pi15 event */ }
+                Ok(Event::Known(KnownEvent::AgentStart)) => { /* Pi18 event */ }
                 Ok(_) => {}
                 Err(_) => break,
             }
@@ -67,11 +70,11 @@ async fn inspect_session() -> pi_rpc::Result<()> {
 }
 ```
 
-`spawn` runs the bounded `--version` probe, then checks the actual version against `Pi15` and `expected_version` before starting RPC. The default expectation is `">=1.3.0, <=1.5.2"`. Previous ranges ending in 1.3.0, 1.4.0 or 1.5.0 retain their upper bounds and intersect the new supported range; the former range ending in 1.2.0 is rejected. A concrete expectation remains an exact lock.
+`spawn` runs the bounded `--version` probe, then checks the actual version against `Pi18` and `expected_version` before starting RPC. The default expectation is `">=1.3.0, <=1.8.0"`. Previous ranges ending in 1.3.0, 1.4.0, 1.5.0 or 1.5.2 retain their upper bounds and intersect the new supported range; the former range ending in 1.2.0 is rejected. A concrete expectation remains an exact lock.
 
 Since **0.3.1**, probe-based startup also recognizes complete official Pi-Bolt output, such as `1.5.0 (Pi-Bolt 1.1.1, linux-x64, JIT off)`. Admission, protocol selection and `info().version()` use the underlying Pi version (`1.5.0`), independently of the Bolt version (`1.1.1`). Version 0.3.0 retains its original probe rules. No fork-specific message tracking is added. See “Pi-Bolt version output” in `docs/connections.md`.
 
-When the host already knows the installed release, `PiProcess::<Pi15>::spawn_with_version(options, "1.5.2")` skips the probe. The caller guarantees the declaration is accurate; all admission checks still apply. `startup_timeout` controls only probing. Neither entrypoint sends initialization RPCs or waits for application readiness.
+When the host already knows the installed release, `PiProcess::<Pi18>::spawn_with_version(options, "1.8.0")` skips the probe. The caller guarantees the declaration is accurate; all admission checks still apply. `startup_timeout` controls only probing. Neither entrypoint sends initialization RPCs or waits for application readiness.
 
 For automatic selection, `subprocess::spawn_auto(options)` probes and returns an `AutoProcess` variant containing the corresponding typed client, event stream and process owner. `spawn_auto_with_version(options, version)` selects from a trusted declaration. Match the variant once to obtain static types; unavailable protocol features cause an explicit error, never fallback. Every handle exposes immutable `info()` with the concrete version and `Probed`/`Declared` source.
 
@@ -79,14 +82,14 @@ Pi inherits the process environment. The host owns installation, credentials, is
 
 ## Injected transport
 
-Create `Transport::new(reader, writer, concrete_version)`, then call `PiConnection::<Pi14>::connect(transport, config)` for a statically selected profile, or `client::connect_auto(transport, config)` for an `AutoConnection`. The remote host supplies the installed version and owns remote stderr, delivery and termination. There is no remote handshake.
+Create `Transport::new(reader, writer, concrete_version)`, then call `PiConnection::<Pi18>::connect(transport, config)` for a statically selected profile, or `client::connect_auto(transport, config)` for an `AutoConnection`. The remote host supplies the installed version and owns remote stderr, delivery and termination. There is no remote handshake.
 
-Run `cargo run --example injected --no-default-features --features pi_1_4` for a complete in-memory example using no Pi or model.
+Run `cargo run --example injected --no-default-features --features pi_1_8` for a complete in-memory example using no Pi or model.
 
 ## Events, ownership and limits
 
 - `PiEvents<P>` returns only `P::Event`. Each supported minor has distinct `Event`, `KnownEvent` and `AssistantEvent` types. Provider, tool and extension payloads remain open JSON; the SDK does not infer provider semantics.
-- All 33 commands have typed methods. Prompt acceptance means started, queued or handled; it does not mean completion. Events form one ordered session stream, generally without originating command IDs. See [event consumption](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/events.md).
+- All 33 commands have typed methods. Prompt acceptance means started, queued or handled; it does not mean completion. Events form one ordered session stream, generally without originating command IDs. See [event consumption](https://github.com/Coder-Sang/pi-rpc/blob/main/docs/events.md).
 - Choose `UiPolicy::Manual` before connecting to answer dialogs. The default cancels dialogs and still delivers their events. One-way UI notifications receive no reply.
 - Keep the connection/process owner alive. Dropping a client clone is inert; dropping an owner stops I/O and a local process owner also signals child termination. Explicit close/termination waits for cleanup while the runtime lives.
 - `clear_queue`, `abort`, orderly `close` and forced `terminate` have separate meanings. Cancelled or timed-out commands can have uncertain outcomes; the SDK does not automatically retry them.
@@ -101,7 +104,7 @@ With `session_file`, build native v3 JSONL with `SessionFileBuilder`, or parse c
 
 ## Stability and development
 
-The 0.4 candidate retains the versioned protocol profiles and requires Rust 1.88 or later. `PI_VERSION = "1.5.2"` and `SOURCE_COMMIT` identify the latest reviewed protocol baseline. Pi versions above 1.5.2 are not admitted. Admission does not establish live acceptance.
+The 0.4 candidate retains the versioned protocol profiles and requires Rust 1.88 or later. `PI_VERSION = "1.8.0"` and `SOURCE_COMMIT` identify the latest reviewed protocol baseline. Pi versions above 1.8.0 are not admitted. Admission does not establish live acceptance.
 
 Development uses current stable Rust with rustfmt/Clippy and exact Rust 1.88.0, Bash, Git, Python 3.11+ and a native C/assembly compiler. Windows requires Git Bash, MSVC and the Windows SDK. Normal verification uses only in-memory transports and compiled fake processes.
 

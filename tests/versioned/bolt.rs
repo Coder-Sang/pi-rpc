@@ -103,7 +103,7 @@ async fn auto_bolt_probe_selects_the_base_pi_protocol() {
 async fn auto_bolt_probe_rejects_malformed_output_and_outside_versions() {
     for decorated in [
         output("1.2.999"),
-        output("1.5.3"),
+        output("1.8.1"),
         output("1.10.0"),
         output("01.5.0"),
         output("1.5.0-rc.1"),

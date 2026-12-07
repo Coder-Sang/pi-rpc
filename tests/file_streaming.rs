@@ -4,13 +4,14 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use pi_rpc::{
     CallOptions, Config, Error, Pi14, PiConnection, Transport,
     codec::JsonlReader,
-    protocol::{Command, FileImage, ImageSource, InputImage, UserInput},
+    protocol::{Command, FileImage, ImageSource, InputImage},
 };
 use serde_json::{Value, json};
-use std::{
-    io::{Seek, Write},
-    time::Duration,
-};
+use std::time::Duration;
+
+#[path = "support/file_input.rs"]
+mod file_input;
+use file_input::{file_image, make_input};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, ReadHalf, WriteHalf};
 
 fn attach(
@@ -27,32 +28,6 @@ fn attach(
     let (client, events, owner) =
         PiConnection::connect(Transport::new(r, w, "1.4.0").unwrap(), config).unwrap();
     (client, events, owner, peer)
-}
-
-fn file_image(bytes: &[u8], offset: u64, len: u64) -> InputImage {
-    let mut file = tempfile::tempfile().unwrap();
-    file.write_all(bytes).unwrap();
-    assert_eq!(file.stream_position().unwrap(), bytes.len() as u64);
-    InputImage {
-        mime_type: "image/png".into(),
-        source: ImageSource::File(FileImage { file, offset, len }),
-    }
-}
-
-fn make_input(kind: &str, message: String, images: Vec<InputImage>) -> Command {
-    let input = UserInput {
-        message,
-        images: Some(images),
-    };
-    match kind {
-        "prompt" => Command::Prompt {
-            input,
-            streaming_behavior: Some(pi_rpc::protocol::StreamingBehavior::FollowUp),
-        },
-        "steer" => Command::Steer { input },
-        "follow_up" => Command::FollowUp { input },
-        _ => unreachable!(),
-    }
 }
 
 fn state() -> Value {
@@ -348,107 +323,6 @@ async fn short_file_after_a_chunk_retires_the_partial_json_stream() {
         owner.wait_terminal().await,
         Error::OutcomeUnknown(_)
     ));
-}
-
-#[cfg(feature = "subprocess")]
-#[tokio::test]
-#[ignore = "opt-in native Pi 1.4.0; isolated offline input hook, no model"]
-async fn local_pi_1_4_accepts_file_input_without_a_model_call() {
-    use std::process::Stdio;
-    let pi = std::env::var_os("PI_RPC_LOCAL_PI").expect("absolute path to Pi 1.4.0");
-    let runtime_path = std::env::var_os("PI_RPC_LOCAL_PATH")
-        .unwrap_or_else(|| "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin".into());
-    let root = tempfile::tempdir().unwrap();
-    let extension = root.path().join("input.ts");
-    std::fs::write(&extension, include_str!("fixtures/rpc_file_input.ts")).unwrap();
-    let mut command = tokio::process::Command::new(&pi);
-    command
-        .env_clear()
-        .env("PATH", &runtime_path)
-        .env("HOME", root.path())
-        .env("PI_CODING_AGENT_DIR", root.path().join("agent"))
-        .current_dir(root.path());
-    let version = command.arg("--version").output().await.unwrap();
-    assert!(version.status.success());
-    assert_eq!(
-        std::str::from_utf8(&version.stdout).unwrap().trim(),
-        "1.4.0"
-    );
-    let mut child = tokio::process::Command::new(&pi)
-        .env_clear()
-        .env("PATH", &runtime_path)
-        .env("HOME", root.path())
-        .env("PI_CODING_AGENT_DIR", root.path().join("agent"))
-        .args([
-            "--mode",
-            "rpc",
-            "--offline",
-            "--no-session",
-            "--no-extensions",
-            "--no-skills",
-            "--no-prompt-templates",
-            "--no-tools",
-            "-e",
-        ])
-        .arg(extension)
-        .current_dir(root.path())
-        .kill_on_drop(true)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let stdout = child.stdout.take().unwrap();
-    let stdin = child.stdin.take().unwrap();
-    let mut stderr = child.stderr.take().unwrap();
-    let diagnostics = tokio::spawn(async move {
-        let mut bytes = Vec::new();
-        stderr.read_to_end(&mut bytes).await.unwrap();
-        bytes
-    });
-    let (client, mut events, mut owner) = PiConnection::<Pi14>::connect(
-        Transport::new(stdout, stdin, "1.4.0").unwrap(),
-        Config {
-            max_writer_resident_bytes: 4096,
-            ..Default::default()
-        },
-    )
-    .unwrap();
-    let consume_events = tokio::spawn(async move {
-        while let Some(event) = events.recv().await {
-            if let Ok(pi_rpc::protocol::v1_4::Event::Known(
-                pi_rpc::protocol::v1_4::KnownEvent::AgentStart,
-            )) = event
-            {
-                panic!("offline fixture must consume input without running the agent");
-            }
-        }
-    });
-    assert!(!client.get_state().await.unwrap().is_streaming);
-    for method in ["prompt", "steer", "follow_up"] {
-        let response = client
-            .command(
-                make_input(
-                    method,
-                    method.into(),
-                    vec![file_image(&[99, 0, 1, 2, 3, 4, 99], 1, 5)],
-                ),
-                Default::default(),
-            )
-            .await;
-        assert_eq!(response.unwrap().data.unwrap()["disposition"], "handled");
-    }
-    owner.close().await;
-    let exit = tokio::time::timeout(Duration::from_secs(3), child.wait())
-        .await
-        .unwrap()
-        .unwrap();
-    assert!(
-        exit.success(),
-        "stderr: {}",
-        String::from_utf8_lossy(&diagnostics.await.unwrap())
-    );
-    consume_events.await.unwrap();
 }
 
 #[tokio::test]

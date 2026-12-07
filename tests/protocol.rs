@@ -1,5 +1,12 @@
 //! Run the complete wire suite independently for every enabled protocol.
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 macro_rules! protocol_suite {
     ($module:ident, $profile:ident, $version:literal) => {
         mod $module {
@@ -47,3 +54,9 @@ protocol_suite!(v1_3, Pi13, "1.3.0");
 protocol_suite!(v1_4, Pi14, "1.4.0");
 #[cfg(feature = "pi_1_5")]
 protocol_suite!(v1_5, Pi15, "1.5.0");
+#[cfg(feature = "pi_1_6")]
+protocol_suite!(v1_6, Pi16, "1.6.0");
+#[cfg(feature = "pi_1_7")]
+protocol_suite!(v1_7, Pi17, "1.7.0");
+#[cfg(feature = "pi_1_8")]
+protocol_suite!(v1_8, Pi18, "1.8.0");
