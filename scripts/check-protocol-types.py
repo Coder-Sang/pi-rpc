@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Compile positive controls and reject cross-version event/client types, offline."""
+from itertools import combinations
 import json
 import os
 from pathlib import Path
@@ -25,7 +26,7 @@ edition = "2024"
 rust-version = "1.88"
 publish = false
 [dependencies]
-pi-rpc = {{ path = {json.dumps(root.as_posix(), ensure_ascii=False)}, default-features = false, features = ["subprocess", "pi_1_3", "pi_1_4", "pi_1_5"] }}
+pi-rpc = {{ path = {json.dumps(root.as_posix(), ensure_ascii=False)}, default-features = false, features = ["subprocess", "pi_1_3", "pi_1_4", "pi_1_5", "pi_1_6", "pi_1_7", "pi_1_8"] }}
 '''
         (work / "Cargo.toml").write_text(manifest, encoding="utf-8")
         source = work / "src/main.rs"
@@ -47,7 +48,7 @@ pi-rpc = {{ path = {json.dumps(root.as_posix(), ensure_ascii=False)}, default-fe
                 raise SystemExit(f"FAIL {label}: status={result.returncode}, error_codes={codes}\n{result.stderr}\n" + "\n".join(item.get("rendered", "") for item in errors))
             print(f"PASS {label}: {expected_code + ' rejected' if rejected else 'positive control'}", flush=True)
 
-        for earlier, later in [(3, 4), (3, 5), (4, 5)]:
+        for earlier, later in combinations(range(3, 9), 2):
             for kind in ["Event", "KnownEvent", "AssistantEvent", "PiClient", "PiEvents", "PiConnection", "PiProcess"]:
                 def name(minor):
                     return (f"pi_rpc::protocol::v1_{minor}::{kind}" if kind in {"Event", "KnownEvent", "AssistantEvent"}
@@ -62,7 +63,7 @@ pi-rpc = {{ path = {json.dumps(root.as_posix(), ensure_ascii=False)}, default-fe
         check("#[derive(Debug, Clone, Copy, PartialEq, Eq)] struct Unaudited;"
               "impl pi_rpc::PiProtocol for Unaudited { type Event = pi_rpc::protocol::v1_4::Event; const MINOR: u64 = 4; }",
               "unaudited implementation", rejected=True, expected_code="E0277")
-    print("PASS protocol isolation: 43 positive controls, 42 E0308 and six privacy/sealing failures", flush=True)
+    print("PASS protocol isolation: 211 positive controls, 210 E0308 and six privacy/sealing failures", flush=True)
 
 
 if __name__ == "__main__":

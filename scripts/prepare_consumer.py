@@ -78,12 +78,15 @@ rust-version = "1.88"
 publish = false
 
 [features]
-default = ["subprocess", "pi_1_4", "pi_1_5"]
+default = ["subprocess", "pi_1_7", "pi_1_8"]
 subprocess = ["pi-rpc/subprocess"]
 session_file = ["pi-rpc/session_file"]
 pi_1_3 = ["pi-rpc/pi_1_3"]
 pi_1_4 = ["pi-rpc/pi_1_4"]
 pi_1_5 = ["pi-rpc/pi_1_5"]
+pi_1_6 = ["pi-rpc/pi_1_6"]
+pi_1_7 = ["pi-rpc/pi_1_7"]
+pi_1_8 = ["pi-rpc/pi_1_8"]
 
 [dependencies]
 pi-rpc = {{ path = {json.dumps(extracted.as_posix(), ensure_ascii=False)}, version = "={package['version']}", default-features = false }}

@@ -43,7 +43,14 @@ pub(crate) trait Sealed {
         Self: PiProtocol;
 }
 
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 macro_rules! protocol_version {
     ($module:ident, $profile:ident, $minor:literal) => {
         /// Wire events for this audited Pi minor release family.
@@ -121,5 +128,12 @@ macro_rules! protocol_version {
     };
 }
 
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 pub(super) use protocol_version;

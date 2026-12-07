@@ -89,9 +89,9 @@ def check_readme_rustdoc(doc_root):
 
     page = Page()
     page.feed((Path(doc_root) / "pi_rpc/index.html").read_text(encoding="utf-8"))
-    available = {"reexport.Pi15", "reexport.PiProcess"}.issubset(page.ids)
+    available = {"reexport.Pi18", "reexport.PiProcess"}.issubset(page.ids)
     require(len(page.examples) == int(available),
-            "Rustdoc README example must follow the available Pi15/process APIs")
+            "Rustdoc README example must follow the available Pi18/process APIs")
     require(all("#[cfg(" not in example for example in page.examples),
             "Rustdoc README example must not contain caller feature gates")
     return available

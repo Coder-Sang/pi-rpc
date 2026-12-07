@@ -13,7 +13,8 @@ from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
-FEATURES = ("pi_1_3", "pi_1_4", "pi_1_5", "subprocess", "session_file")
+PROTOCOLS = tuple(f"pi_1_{minor}" for minor in range(3, 9))
+MODES = ("subprocess", "session_file")
 
 
 def verification_bash(environment=None):
@@ -65,8 +66,11 @@ source "$0" "$@"
         return result, calls
 
     def assert_matrix(self, calls, clippy):
-        expected = {frozenset(name for name, enabled in zip(FEATURES, bits) if enabled)
-                    for bits in itertools.product((False, True), repeat=len(FEATURES))}
+        legacy = [tuple(name for name, enabled in zip(PROTOCOLS[:3], bits) if enabled)
+                  for bits in itertools.product((False, True), repeat=3)]
+        profiles = [*legacy, *((name,) for name in PROTOCOLS[3:]), PROTOCOLS[3:], PROTOCOLS]
+        expected = {frozenset((*profile, *(name for name, enabled in zip(MODES, bits) if enabled)))
+                    for profile in profiles for bits in itertools.product((False, True), repeat=len(MODES))}
         selected = {kind: [] for kind in ("check", "test", "clippy")}
         for call in calls:
             if call[0] != "cargo":
@@ -84,7 +88,7 @@ source "$0" "$@"
             if kind == "test":
                 targets = [call[index + 1] for index, value in enumerate(call) if value == "--test"]
                 self.assertEqual(targets, ["protocol", "public_paths", "versioned"]
-                                 if features.intersection(FEATURES[:3]) else [])
+                                 if features.intersection(PROTOCOLS) else [])
         for kind in ("check", "test", "clippy") if clippy else ("check", "test"):
             self.assertEqual(len(selected[kind]), len(expected), kind)
             self.assertEqual(set(selected[kind]), expected, kind)
@@ -93,7 +97,7 @@ source "$0" "$@"
         self.assertEqual([call for call in calls if call[0] == "python3"],
                          [["python3", "scripts/check-protocol-types.py"]])
 
-    def test_strict_matrix_checks_all_targets_and_every_feature_combination(self):
+    def test_strict_matrix_checks_all_targets_and_selected_feature_combinations(self):
         result, calls = self.run_matrix("--clippy")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assert_matrix(calls, clippy=True)
@@ -152,15 +156,16 @@ source "$0" "$@"
             probe.write_text(declaration.group() + "\nfn main() {}\n", encoding="utf-8")
             # Check only the real declaration's cfg truth table. Explicitly
             # enabling Windows here is a compile probe, not a Windows runtime.
-            for bits in itertools.product((False, True), repeat=3):
-                features = [name for name, enabled in zip(FEATURES[:3], bits) if enabled]
+            for bits in itertools.product((False, True), repeat=len(PROTOCOLS)):
+                features = [name for name, enabled in zip(PROTOCOLS, bits) if enabled]
                 with self.subTest(features=features):
                     command = ["rustc", "--edition", "2024", "--emit", "metadata", "--cfg", "windows",
                                "-Aexplicit_builtin_cfgs_in_flags", "--out-dir", str(work), str(probe)]
                     for feature in features:
                         command.extend(["--cfg", f'feature="{feature}"'])
                     result = subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace")
-                    if features:
+                    # Only the legacy typed process cases currently observe child handles.
+                    if any(feature in PROTOCOLS[:3] for feature in features):
                         self.assertNotEqual(result.returncode, 0, "observer control was not compiled")
                         self.assertIn(sentinel, result.stderr)
                     else:
@@ -202,7 +207,7 @@ source "$0"
     def assert_entrypoint(self, calls, clippy):
         self.assertIn(["python3", "scripts/test_readme.py"], calls)
         cargo = ["cargo", *([] if clippy else ["+1.88.0"])]
-        for features in ["subprocess,pi_1_4", "pi_1_5"]:
+        for features in ["subprocess,pi_1_4", *PROTOCOLS[2:]]:
             flags = ["--locked", "--no-default-features", "--features", features]
             self.assertIn([*cargo, "test", *flags, "--doc"], calls)
             self.assertIn([*cargo, "doc", *flags, "--no-deps"], calls)

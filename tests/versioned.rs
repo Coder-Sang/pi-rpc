@@ -1,5 +1,12 @@
 //! Version admission and automatic dispatch never inspect event contents.
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 use pi_rpc::{AutoConnection, VersionSource};
 use pi_rpc::{Config, Error, Transport, client::connect_auto};
 use std::{
@@ -38,6 +45,10 @@ async fn auto_selection_obeys_each_compiled_protocol_without_fallback() {
         ("1.5.0", "pi_1_5", cfg!(feature = "pi_1_5")),
         ("1.5.1", "pi_1_5", cfg!(feature = "pi_1_5")),
         ("1.5.2", "pi_1_5", cfg!(feature = "pi_1_5")),
+        ("1.6.0", "pi_1_6", cfg!(feature = "pi_1_6")),
+        ("1.6.1", "pi_1_6", cfg!(feature = "pi_1_6")),
+        ("1.7.0", "pi_1_7", cfg!(feature = "pi_1_7")),
+        ("1.8.0", "pi_1_8", cfg!(feature = "pi_1_8")),
     ] {
         let polls = Arc::new(AtomicUsize::new(0));
         let drops = Arc::new(AtomicUsize::new(0));
@@ -49,7 +60,14 @@ async fn auto_selection_obeys_each_compiled_protocol_without_fallback() {
         .unwrap();
         let result = connect_auto(transport, Config::default());
         if enabled {
-            #[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+            #[cfg(any(
+                feature = "pi_1_3",
+                feature = "pi_1_4",
+                feature = "pi_1_5",
+                feature = "pi_1_6",
+                feature = "pi_1_7",
+                feature = "pi_1_8"
+            ))]
             {
                 let owner = result.unwrap_or_else(|error| panic!("{version}: {error}"));
                 assert_eq!(owner.info().version(), version);
@@ -85,17 +103,57 @@ async fn auto_selection_obeys_each_compiled_protocol_without_fallback() {
                         assert_eq!(client.info(), events.info());
                         assert_eq!(client.info(), connection.info());
                     }
+                    #[cfg(feature = "pi_1_6")]
+                    AutoConnection::V1_6 {
+                        client,
+                        events,
+                        connection,
+                    } => {
+                        assert_eq!(feature, "pi_1_6");
+                        assert_eq!(client.info(), events.info());
+                        assert_eq!(client.info(), connection.info());
+                    }
+                    #[cfg(feature = "pi_1_7")]
+                    AutoConnection::V1_7 {
+                        client,
+                        events,
+                        connection,
+                    } => {
+                        assert_eq!(feature, "pi_1_7");
+                        assert_eq!(client.info(), events.info());
+                        assert_eq!(client.info(), connection.info());
+                    }
+                    #[cfg(feature = "pi_1_8")]
+                    AutoConnection::V1_8 {
+                        client,
+                        events,
+                        connection,
+                    } => {
+                        assert_eq!(feature, "pi_1_8");
+                        assert_eq!(client.info(), events.info());
+                        assert_eq!(client.info(), connection.info());
+                    }
                     _ => panic!("unexpected protocol variant"),
                 }
                 drop(owner);
             }
-            #[cfg(not(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5")))]
+            #[cfg(not(any(
+                feature = "pi_1_3",
+                feature = "pi_1_4",
+                feature = "pi_1_5",
+                feature = "pi_1_6",
+                feature = "pi_1_7",
+                feature = "pi_1_8"
+            )))]
             panic!("an enabled profile was reported in a no-protocol build");
         } else {
             let expected = if cfg!(any(
                 feature = "pi_1_3",
                 feature = "pi_1_4",
-                feature = "pi_1_5"
+                feature = "pi_1_5",
+                feature = "pi_1_6",
+                feature = "pi_1_7",
+                feature = "pi_1_8"
             )) {
                 Error::VersionNotEnabled {
                     version: version.into(),

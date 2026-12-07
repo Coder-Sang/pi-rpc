@@ -128,7 +128,7 @@ class ReadmeConsumer(unittest.TestCase):
             with self.subTest(form=name):
                 self.record_form(name)
                 self.assert_compiles(readme)
-                gate = '#[cfg(all(feature = "subprocess", feature = "pi_1_5"))]\n'
+                gate = '#[cfg(all(feature = "subprocess", feature = "pi_1_8"))]\n'
                 self.assertIn("async fn inspect_session", readme)
                 result = self.check(readme.replace("async fn inspect_session", gate + "async fn inspect_session", 1))
                 self.assertNotEqual(result.returncode, 0, "local cfg silently removed the copied example")
@@ -140,9 +140,9 @@ class ReadmeConsumer(unittest.TestCase):
             with self.subTest(form=name):
                 self.record_form(name)
                 self.assert_compiles(readme)
-                call = "PiProcess::<Pi15>::spawn("
+                call = "PiProcess::<Pi18>::spawn("
                 self.assertIn(call, readme)
-                result = self.check(readme.replace(call, "PiProcess::<Pi15>::missing_readme_method(", 1))
+                result = self.check(readme.replace(call, "PiProcess::<Pi18>::missing_readme_method(", 1))
                 self.assertNotEqual(result.returncode, 0, "the example body was not type checked")
                 self.assertIn("E0599", result.stderr)
                 self.assertNotIn("E0425", result.stderr)
@@ -152,7 +152,7 @@ class ReadmeConsumer(unittest.TestCase):
             with self.subTest(form=name):
                 self.record_form(name)
                 self.assert_compiles(readme)
-                for protocol, success in [("pi_1_5", True), ("pi_1_4", False)]:
+                for protocol, success in [("pi_1_8", True), ("pi_1_4", False)]:
                     with self.subTest(protocol=protocol):
                         configured = self.options(readme, {"default-features": False, "features": ["subprocess", protocol]})
                         result = self.check(configured)
@@ -161,7 +161,7 @@ class ReadmeConsumer(unittest.TestCase):
                         else:
                             self.assertNotEqual(result.returncode, 0, "documented dependency features were overridden")
                             self.assertIn("E0432", result.stderr)
-                            self.assertIn("Pi15", result.stderr)
+                            self.assertIn("Pi18", result.stderr)
 
     def test_documented_version_is_honored(self):
         for name, readme in self.forms():

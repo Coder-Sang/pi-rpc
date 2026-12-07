@@ -1,10 +1,24 @@
 //! Runtime process selection with one statically typed triple per version.
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 use super::PiProcess;
 use super::{Diagnostics, ProcessOptions, verify};
 use crate::VersionSource;
 use crate::{ConnectionInfo, Error, Result, version};
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 use crate::{PiClient, PiEvents};
 
 /// An automatically selected connection. Match once to obtain typed handles.
@@ -28,6 +42,24 @@ pub enum AutoProcess {
         events: PiEvents<crate::Pi15>,
         process: PiProcess<crate::Pi15>,
     },
+    #[cfg(feature = "pi_1_6")]
+    V1_6 {
+        client: PiClient<crate::Pi16>,
+        events: PiEvents<crate::Pi16>,
+        process: PiProcess<crate::Pi16>,
+    },
+    #[cfg(feature = "pi_1_7")]
+    V1_7 {
+        client: PiClient<crate::Pi17>,
+        events: PiEvents<crate::Pi17>,
+        process: PiProcess<crate::Pi17>,
+    },
+    #[cfg(feature = "pi_1_8")]
+    V1_8 {
+        client: PiClient<crate::Pi18>,
+        events: PiEvents<crate::Pi18>,
+        process: PiProcess<crate::Pi18>,
+    },
 }
 
 /// Probes the executable, then selects the corresponding enabled protocol.
@@ -37,7 +69,10 @@ pub async fn spawn_auto(options: ProcessOptions) -> Result<AutoProcess> {
     if !cfg!(any(
         feature = "pi_1_3",
         feature = "pi_1_4",
-        feature = "pi_1_5"
+        feature = "pi_1_5",
+        feature = "pi_1_6",
+        feature = "pi_1_7",
+        feature = "pi_1_8"
     )) {
         return Err(Error::NoProtocolEnabled);
     }
@@ -65,7 +100,14 @@ fn spawn_selected(
     _source: VersionSource,
 ) -> Result<AutoProcess> {
     version::enabled(version)?;
-    #[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+    #[cfg(any(
+        feature = "pi_1_3",
+        feature = "pi_1_4",
+        feature = "pi_1_5",
+        feature = "pi_1_6",
+        feature = "pi_1_7",
+        feature = "pi_1_8"
+    ))]
     macro_rules! spawn {
         ($profile:ty, $variant:ident) => {{
             let (client, events, process) =
@@ -84,6 +126,12 @@ fn spawn_selected(
         Some(4) => spawn!(crate::Pi14, V1_4),
         #[cfg(feature = "pi_1_5")]
         Some(5) => spawn!(crate::Pi15, V1_5),
+        #[cfg(feature = "pi_1_6")]
+        Some(6) => spawn!(crate::Pi16, V1_6),
+        #[cfg(feature = "pi_1_7")]
+        Some(7) => spawn!(crate::Pi17, V1_7),
+        #[cfg(feature = "pi_1_8")]
+        Some(8) => spawn!(crate::Pi18, V1_8),
         _ => unreachable!("enabled protocol checked before dispatch"),
     }
 }
@@ -97,6 +145,12 @@ impl AutoProcess {
             Self::V1_4 { ref process, .. } => process.diagnostics(),
             #[cfg(feature = "pi_1_5")]
             Self::V1_5 { ref process, .. } => process.diagnostics(),
+            #[cfg(feature = "pi_1_6")]
+            Self::V1_6 { ref process, .. } => process.diagnostics(),
+            #[cfg(feature = "pi_1_7")]
+            Self::V1_7 { ref process, .. } => process.diagnostics(),
+            #[cfg(feature = "pi_1_8")]
+            Self::V1_8 { ref process, .. } => process.diagnostics(),
         }
     }
     pub fn process_exit(&self) -> Option<Error> {
@@ -107,6 +161,12 @@ impl AutoProcess {
             Self::V1_4 { ref process, .. } => process.process_exit(),
             #[cfg(feature = "pi_1_5")]
             Self::V1_5 { ref process, .. } => process.process_exit(),
+            #[cfg(feature = "pi_1_6")]
+            Self::V1_6 { ref process, .. } => process.process_exit(),
+            #[cfg(feature = "pi_1_7")]
+            Self::V1_7 { ref process, .. } => process.process_exit(),
+            #[cfg(feature = "pi_1_8")]
+            Self::V1_8 { ref process, .. } => process.process_exit(),
         }
     }
     pub async fn terminate(&mut self) -> Error {
@@ -123,6 +183,18 @@ impl AutoProcess {
             Self::V1_5 {
                 ref mut process, ..
             } => process.terminate().await,
+            #[cfg(feature = "pi_1_6")]
+            Self::V1_6 {
+                ref mut process, ..
+            } => process.terminate().await,
+            #[cfg(feature = "pi_1_7")]
+            Self::V1_7 {
+                ref mut process, ..
+            } => process.terminate().await,
+            #[cfg(feature = "pi_1_8")]
+            Self::V1_8 {
+                ref mut process, ..
+            } => process.terminate().await,
         }
     }
     pub fn info(&self) -> &ConnectionInfo {
@@ -133,6 +205,12 @@ impl AutoProcess {
             Self::V1_4 { ref process, .. } => process.info(),
             #[cfg(feature = "pi_1_5")]
             Self::V1_5 { ref process, .. } => process.info(),
+            #[cfg(feature = "pi_1_6")]
+            Self::V1_6 { ref process, .. } => process.info(),
+            #[cfg(feature = "pi_1_7")]
+            Self::V1_7 { ref process, .. } => process.info(),
+            #[cfg(feature = "pi_1_8")]
+            Self::V1_8 { ref process, .. } => process.info(),
         }
     }
     pub fn terminal_reason(&self) -> Option<Error> {
@@ -143,6 +221,12 @@ impl AutoProcess {
             Self::V1_4 { ref process, .. } => process.terminal_reason(),
             #[cfg(feature = "pi_1_5")]
             Self::V1_5 { ref process, .. } => process.terminal_reason(),
+            #[cfg(feature = "pi_1_6")]
+            Self::V1_6 { ref process, .. } => process.terminal_reason(),
+            #[cfg(feature = "pi_1_7")]
+            Self::V1_7 { ref process, .. } => process.terminal_reason(),
+            #[cfg(feature = "pi_1_8")]
+            Self::V1_8 { ref process, .. } => process.terminal_reason(),
         }
     }
     pub async fn wait_terminal(&mut self) -> Error {
@@ -159,6 +243,18 @@ impl AutoProcess {
             Self::V1_5 {
                 ref mut process, ..
             } => process.wait_terminal().await,
+            #[cfg(feature = "pi_1_6")]
+            Self::V1_6 {
+                ref mut process, ..
+            } => process.wait_terminal().await,
+            #[cfg(feature = "pi_1_7")]
+            Self::V1_7 {
+                ref mut process, ..
+            } => process.wait_terminal().await,
+            #[cfg(feature = "pi_1_8")]
+            Self::V1_8 {
+                ref mut process, ..
+            } => process.wait_terminal().await,
         }
     }
     pub async fn close(&mut self) -> Error {
@@ -173,6 +269,18 @@ impl AutoProcess {
             } => process.close().await,
             #[cfg(feature = "pi_1_5")]
             Self::V1_5 {
+                ref mut process, ..
+            } => process.close().await,
+            #[cfg(feature = "pi_1_6")]
+            Self::V1_6 {
+                ref mut process, ..
+            } => process.close().await,
+            #[cfg(feature = "pi_1_7")]
+            Self::V1_7 {
+                ref mut process, ..
+            } => process.close().await,
+            #[cfg(feature = "pi_1_8")]
+            Self::V1_8 {
                 ref mut process, ..
             } => process.close().await,
         }

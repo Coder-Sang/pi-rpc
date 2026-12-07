@@ -1,7 +1,7 @@
 //! Opt-in paid model acceptance. Pi owns existing provider configuration/auth.
-type PiClient = pi_rpc::PiClient<pi_rpc::Pi15>;
-type PiProcess = pi_rpc::PiProcess<pi_rpc::Pi15>;
-use pi_rpc::protocol::v1_5::{AssistantEvent, Event, KnownEvent};
+type PiClient = pi_rpc::PiClient<pi_rpc::Pi18>;
+type PiProcess = pi_rpc::PiProcess<pi_rpc::Pi18>;
+use pi_rpc::protocol::v1_8::{AssistantEvent, Event, KnownEvent};
 use pi_rpc::{
     Config, Error, ProcessOptions,
     protocol::{Command, PromptDisposition, ThinkingLevel},
@@ -246,8 +246,9 @@ mod tests {
             ">=1.1.0, <=1.3.0",
             ">=1.1.0, <=1.4.0",
             ">=1.3.0, <=1.5.0",
+            ">=1.3.0, <=1.5.2",
             "1.0.9",
-            "1.5.3",
+            "1.8.1",
             "1.01.0",
             "1.3.0 ",
             "v1.3.0",
@@ -307,7 +308,7 @@ mod tests {
                 probe.assert_outcome(
                     result,
                     expected,
-                    <pi_rpc::Pi15 as pi_rpc::PiProtocol>::matches_version(expected),
+                    <pi_rpc::Pi18 as pi_rpc::PiProtocol>::matches_version(expected),
                 );
             }
         }

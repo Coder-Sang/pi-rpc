@@ -4,8 +4,10 @@ export default function (pi: {
 }) {
 	pi.on("input", (input) => {
 		const image = input.images?.[0];
-		if (!["prompt", "steer", "follow_up"].includes(input.text) || !image ||
-			image.mimeType !== "image/png" || image.data !== "AAECAwQ=") {
+		const matches = input.text === "large-file"
+			? image?.data.length === 20 * 1024 * 1024 && !/[^A]/.test(image.data)
+			: ["prompt", "steer", "follow_up"].includes(input.text) && image?.data === "AAECAwQ=";
+		if (input.images?.length !== 1 || image?.mimeType !== "image/png" || !matches) {
 			throw new Error("Unexpected file input in offline fixture");
 		}
 		return { action: "handled" };

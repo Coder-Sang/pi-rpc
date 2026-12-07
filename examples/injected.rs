@@ -6,8 +6,8 @@ use tokio::io::AsyncWriteExt;
 async fn main() -> pi_rpc::Result<()> {
     let (local, remote) = tokio::io::duplex(4096);
     let (read, write) = tokio::io::split(local);
-    let (client, mut events, mut connection) = pi_rpc::PiConnection::<pi_rpc::Pi14>::connect(
-        Transport::new(read, write, "1.4.0")?,
+    let (client, mut events, mut connection) = pi_rpc::PiConnection::<pi_rpc::Pi18>::connect(
+        Transport::new(read, write, "1.8.0")?,
         Config::default(),
     )?;
     let peer = tokio::spawn(async move {

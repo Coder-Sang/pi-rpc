@@ -4,7 +4,7 @@ The 0.4 SDK binds each connection to a PiProtocol type and manages transport adm
 
 ## Modules and ownership
 
-- `protocol`: sealed Pi13/Pi14/Pi15 profiles with independent event types, all 33 normal commands, success-data types, 24 session/RPC event kinds, streaming deltas, nine extension UI methods, native messages and entries.
+- `protocol`: sealed Pi13 through Pi18 profiles with independent event types, all 33 normal commands, success-data types, 24 session/RPC event kinds, streaming deltas, nine extension UI methods, native messages and entries.
 - `codec`: strict LF JSONL, CRLF decoding, fragmented/coalesced byte streams, bounded records. Unicode U+2028/U+2029 inside strings do not split records. Nonempty unterminated EOF is an error.
 - `transport`: inject any ordered `AsyncRead + AsyncWrite` pair without an SDK dependency. The remote host **declares** its Pi version. There is no RPC version handshake.
 - `client`: cloneable command handle, ID-correlated responses, one continuous reader, one serialized writer, one single-consumer ordered event stream.
@@ -18,15 +18,15 @@ Local child exit is monitored independently of stdout EOF. After observing exit 
 ## Injected transport
 
 ```rust,no_run
-# #[cfg(feature = "pi_1_5")]
+# #[cfg(feature = "pi_1_8")]
 # mod example {
-use pi_rpc::{Config, Pi15, PiConnection, Transport};
+use pi_rpc::{Config, Pi18, PiConnection, Transport};
 # async fn example<R, W>(reader: R, writer: W, declared_version: &str) -> pi_rpc::Result<()>
 # where R: tokio::io::AsyncRead + Unpin + Send + 'static,
 # W: tokio::io::AsyncWrite + Unpin + Send + 'static {
-// The host supplies the actual concrete Pi version, "1.5.2" for this Pi15 connection.
+// The host supplies the actual concrete Pi version, "1.8.0" for this Pi18 connection.
 let transport = Transport::new(reader, writer, declared_version)?;
-let (client, mut events, mut owner) = PiConnection::<Pi15>::connect(transport, Config::default())?;
+let (client, mut events, mut owner) = PiConnection::<Pi18>::connect(transport, Config::default())?;
 // The event channel is already installed, and reading has started.
 let consumer = tokio::spawn(async move {
     while let Some(record) = events.recv().await {
@@ -43,13 +43,13 @@ consumer.await.expect("event task");
 # }
 ```
 
-Use `cargo run --example injected --no-default-features --features pi_1_4` for a runnable in-memory version with no Pi or paid requests. A remote Sandbox integration adapts its binary stdout/stdin streams here, drains stderr separately, and owns remote termination/delivery outside this crate.
+Use `cargo run --example injected --no-default-features --features pi_1_8` for a runnable in-memory version with no Pi or paid requests. A remote Sandbox integration adapts its binary stdout/stdin streams here, drains stderr separately, and owns remote termination/delivery outside this crate.
 
 ## Protocol selection and version information
 
-`PiClient<P>`, `PiEvents<P>`, `PiConnection<P>` and `PiProcess<P>` bind their event type to P. Use Pi13, Pi14 or Pi15; each requires its additive protocol feature. The defaults enable Pi14/Pi15. `client::connect_auto` and subprocess `spawn_auto`/`spawn_auto_with_version` return non-exhaustive enums whose variants contain typed handles. Match once; no event contents are used to guess the version. All handles expose immutable `info()` with the concrete version and Probed/Declared source. See [migration](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/migration-0.3.md).
+`PiClient<P>`, `PiEvents<P>`, `PiConnection<P>` and `PiProcess<P>` bind their event type to P. Use the profile for the actual Pi minor; each requires its additive protocol feature. Defaults enable Pi17 and Pi18; Pi13 through Pi16 are opt-in. To compile only one profile, disable default features, enable the matching protocol feature, and add `subprocess` only for local process APIs. `client::connect_auto` and subprocess `spawn_auto`/`spawn_auto_with_version` return non-exhaustive enums whose variants contain typed handles. Match once; no event contents are used to guess the version. All handles expose immutable `info()` with the concrete version and Probed/Declared source. See [migration](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/migration-0.3.md).
 
-The global supported range is >=1.3.0, <=1.5.2. Pi13 accepts 1.3.x, Pi14 accepts 1.4.x, Pi15 accepts 1.5.0–1.5.2. The previous `>=1.3.0, <=1.5.0` expectation keeps its original cap, as do the older fixed ranges. Missing features produce an explicit error before I/O/RPC startup and never select a different protocol. Transport itself validates a canonical global version and records a declaration; connection admission selects the enabled profile.
+The global supported range is >=1.3.0, <=1.8.0. Pi13 through Pi18 each select their matching minor (only 1.8.0 for Pi18). The previous `>=1.3.0, <=1.5.2` expectation and older fixed ranges keep their original caps. Missing features produce an explicit error before the RPC loop starts and never select a different protocol. Probe-based startup may run `--version` first. Transport itself validates a canonical global version and records a declaration; connection admission selects the enabled profile.
 
 ## Local process and diagnostics
 
@@ -69,7 +69,7 @@ Stderr is drained to a bounded ring, 64 KiB by default; zero disables retention.
 
 The underlying Pi version is `1.5.0`; Bolt's separate version is `1.1.1`. Both versions must have three canonical ASCII u64 components, without leading zeros, prerelease or build metadata. The suffix uses the exact ` (Pi-Bolt VERSION, TARGET, JIT on)` or `off` spelling. TARGET consists of at least two nonempty lowercase ASCII alphanumeric segments separated by single hyphens. Surrounding whitespace is trimmed, including LF/CRLF; extra lines, unknown suffixes and trailing text are rejected. Platform/build labels and JIT status do not select a protocol or have to match the host running the probe.
 
-The existing Pi range, legacy caps, exact expectations and enabled protocol features still apply to the underlying Pi release. For the example above, use `expected_version: "1.5.0".into()` for an exact lock and Pi15 for static selection. `info().version()` returns `1.5.0` and `info().source()` is `Probed`. No Bolt build metadata is exposed. The five-second default probe deadline and separate 4 KiB stdout/stderr bounds are unchanged.
+The existing Pi range, legacy caps, exact expectations and enabled protocol features still apply to the underlying Pi release. For the example above, use `expected_version: "1.5.0".into()` for an exact lock and enable `pi_1_5` for this older runtime (Pi15 for static selection). `info().version()` returns `1.5.0` and `info().source()` is `Probed`. No Bolt build metadata is exposed. The five-second default probe deadline and separate 4 KiB stdout/stderr bounds are unchanged.
 
 The caller-declared `spawn_with_version`, `spawn_auto_with_version` and `Transport::new` APIs still require a canonical underlying Pi version such as `1.5.0`; they reject decorated output. A decorated string is also invalid as `expected_version`. Declaration-based startup skips probing and trusts the caller. This change recognizes the official output format and adds no message-ID/tracking extension. See [source review and scope](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/compatibility.md#pi-bolt-probe-output-031).
 
@@ -88,12 +88,12 @@ Event-channel closure can race ahead of the I/O supervisor's terminal publicatio
 Model failures are native message outcomes: inspect `message_end.message.fields["stopReason"]` and `errorMessage`. Pi's normal agent loop turns provider `done`/`error` into message boundaries; waiting only for a nested `AssistantEvent::Error` or a connection error misses model failures. Keep consuming through retries and `agent_settled`:
 
 ```rust,no_run
-# #[cfg(feature = "pi_1_5")]
+# #[cfg(feature = "pi_1_8")]
 # mod example {
-use pi_rpc::{Pi15, PiEvents};
-use pi_rpc::protocol::v1_5::{AssistantEvent, Event, KnownEvent};
+use pi_rpc::{Pi18, PiEvents};
+use pi_rpc::protocol::v1_8::{AssistantEvent, Event, KnownEvent};
 
-async fn consume(mut events: PiEvents<Pi15>) -> pi_rpc::Result<()> {
+async fn consume(mut events: PiEvents<Pi18>) -> pi_rpc::Result<()> {
     while let Some(record) = events.recv().await {
         match record? {
             Event::Known(KnownEvent::MessageUpdate {
@@ -137,17 +137,17 @@ Event byte accounting uses the original serialized UTF-8 record size, excluding 
 Default `UiPolicy::Cancel` enqueues `cancelled: true` for **every dialog**, including confirm. It never approves unattended actions. `Manual` leaves select/confirm/input/editor decisions to the consumer:
 
 ```rust,no_run
-# #[cfg(feature = "pi_1_5")]
+# #[cfg(feature = "pi_1_8")]
 # mod example {
-use pi_rpc::{Config, Error, Pi15, PiConnection, Transport, UiPolicy};
-use pi_rpc::protocol::{v1_5::Event, UiAnswer};
+use pi_rpc::{Config, Error, Pi18, PiConnection, Transport, UiPolicy};
+use pi_rpc::protocol::{v1_8::Event, UiAnswer};
 # async fn example<R, W>(reader: R, writer: W, declared_version: &str) -> pi_rpc::Result<()>
 # where R: tokio::io::AsyncRead + Unpin + Send + 'static,
 # W: tokio::io::AsyncWrite + Unpin + Send + 'static {
 let config = Config { ui_policy: UiPolicy::Manual, ..Config::default() };
-// The host supplies the actual concrete Pi version, "1.5.2" for this Pi15 connection.
+// The host supplies the actual concrete Pi version, "1.8.0" for this Pi18 connection.
 let transport = Transport::new(reader, writer, declared_version)?;
-let (client, mut events, mut owner) = PiConnection::<Pi15>::connect(transport, config)?;
+let (client, mut events, mut owner) = PiConnection::<Pi18>::connect(transport, config)?;
 let responder = client.clone();
 let consumer = tokio::spawn(async move {
     while let Some(record) = events.recv().await {

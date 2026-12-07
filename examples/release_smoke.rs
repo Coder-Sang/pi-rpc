@@ -1,7 +1,22 @@
 //! Read-only RPC acceptance against a caller-supplied, isolated Pi executable.
-#[cfg(any(test, feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    test,
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 use pi_rpc::Error;
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 use pi_rpc::{AutoProcess, PiClient, PiEvents, PiProcess, PiProtocol};
 use pi_rpc::{PI_VERSION, ProcessOptions};
 
@@ -59,10 +74,35 @@ async fn run(mut args: impl Iterator<Item = std::ffi::OsString>) -> pi_rpc::Resu
             events,
             process,
         } => accept(client, events, process).await,
+        #[cfg(feature = "pi_1_6")]
+        AutoProcess::V1_6 {
+            client,
+            events,
+            process,
+        } => accept(client, events, process).await,
+        #[cfg(feature = "pi_1_7")]
+        AutoProcess::V1_7 {
+            client,
+            events,
+            process,
+        } => accept(client, events, process).await,
+        #[cfg(feature = "pi_1_8")]
+        AutoProcess::V1_8 {
+            client,
+            events,
+            process,
+        } => accept(client, events, process).await,
         _ => Err(pi_rpc::Error::Version),
     }
 }
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 async fn accept<P: PiProtocol>(
     client: PiClient<P>,
     mut events: PiEvents<P>,
@@ -118,8 +158,9 @@ mod tests {
             ">=1.1.0, <=1.3.0",
             ">=1.1.0, <=1.4.0",
             ">=1.3.0, <=1.5.0",
+            ">=1.3.0, <=1.5.2",
             "1.0.9",
-            "1.5.3",
+            "1.8.1",
             "1.01.0",
             "1.3.0 ",
             "v1.3.0",

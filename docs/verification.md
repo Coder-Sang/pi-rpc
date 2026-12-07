@@ -2,9 +2,9 @@
 
 ## Current status summary
 
-**pi-rpc 0.4.0 (unreleased)** retains **Pi >=1.3.0, <=1.5.2 / Rust 1.88** with versioned protocol types. Published 0.3.2 supports the same Pi range with the previous Rust input API. Published 0.2.2 retains its historical API and compatibility range. Latest reviewed source is Pi 1.5.2 commit `b4afdddf44e059c67ccf5097e5317d913521b470`. Admission, source review, synthetic verification and live execution are distinct evidence.
+**pi-rpc 0.4.0 (unreleased)** supports **Pi >=1.3.0, <=1.8.0 / Rust 1.88** with versioned protocol types. Published 0.3.2 supports Pi 1.3.0–1.5.2 with the previous Rust input API. Published 0.2.2 retains its historical API and compatibility range. Latest reviewed source is Pi 1.8.0 commit `867444aa64f64a5dd69efe74a620530fa5fd37ea`. Admission, source review, synthetic verification and live execution are distinct evidence.
 
-Each release candidate requires local gates and six successful native CI jobs for the same commit before claiming cross-platform acceptance; the actual commit, run, logs and archive identities remain outside packaged source. Registry/docs.rs publication is checked after upload, separately from real-Pi/model acceptance. Local gates use installed stable Rust (recording the actual compiler in evidence) and exact 1.88.0, all four main configurations, all 32 protocol/subprocess/session_file combinations, type-isolation positive/negative controls, pressure/boundary tests and fresh packaged consumers. Stable applies strict Clippy to every combination and explicitly checks formatting of all Rust sources, including macro include! files and standalone fixtures; temporary-crate negative controls cover the Cargo formatting blind spot. Preserve actual results, first failures and before/after hashes outside the archive. Strict candidate packaging uses the clean commit being verified. Earlier local uncommitted checks used byte-identical temporary clean snapshots; those snapshot identities must never be presented as main or as candidates verified by hosted CI.
+Each release candidate requires local gates and six successful native CI jobs for the same commit before claiming cross-platform acceptance; the actual commit, run, logs and archive identities remain outside packaged source. Registry/docs.rs publication is checked after upload, separately from real-Pi/model acceptance. Local gates use installed stable Rust (recording the actual compiler in evidence) and exact 1.88.0, all four main configurations, 52 selected protocol/subprocess/session_file combinations (see the [matrix description](../CONTRIBUTING.md#protocol-matrix)), type-isolation positive/negative controls, pressure/boundary tests and fresh packaged consumers. Stable applies strict Clippy to every combination and explicitly checks formatting of all Rust sources, including macro include! files and standalone fixtures; temporary-crate negative controls cover the Cargo formatting blind spot. Preserve actual results, first failures and before/after hashes outside the archive. Strict candidate packaging uses the clean commit being verified. Earlier local uncommitted checks used byte-identical temporary clean snapshots; those snapshot identities must never be presented as main or as candidates verified by hosted CI.
 
 Verification entrypoints now pass their absolute native Bash path through the verification-only PI_RPC_TEST_BASH selector, avoiding Git Bash/WSL name collisions. Shell-selection, Windows path-conversion and later Pi13-row failure controls are included on both toolchains; MSRV still needs no Clippy or rustfmt component. The Windows observer probe checks cfg selection, and the WSL fixture checks executable selection; neither establishes native Windows runtime acceptance.
 
@@ -20,7 +20,7 @@ The optional `protocol_bench` Release example measures fixed synthetic event par
 
 ## Hosted CI
 
-The [Verify workflow](https://github.com/Coder-Sang/pi-rpc/actions/workflows/verify.yml) runs **Linux/macOS/Windows × stable/exact 1.88.0**, six native jobs. Each runs the main/protocol feature matrices and type-isolation checks, three stress rounds, Debug/Release boundaries, archive checks and a packaged independent consumer. The manual real-Pi smoke is opt-in, is explicitly pinned to Pi 1.5.2 and is skipped on ordinary pushes.
+The [Verify workflow](https://github.com/Coder-Sang/pi-rpc/actions/workflows/verify.yml) runs **Linux/macOS/Windows × stable/exact 1.88.0**, six native jobs. Each runs the main/protocol feature matrices and type-isolation checks, three stress rounds, Debug/Release boundaries, archive checks and a packaged independent consumer. The manual real-Pi smoke is opt-in, is explicitly pinned to Pi 1.8.0 and is skipped on ordinary pushes.
 
 ## 0.4 file-streaming evidence
 
@@ -34,7 +34,7 @@ An optimized Rust sender was compared against the same offline Pi 1.4.0 executab
 | 15 MiB | 57.5 | 37.5 | 2.7 |
 | 23 MiB | 86.8 | 56.2 | 2.8 |
 
-Receiver RSS was measured separately and did not consistently drop. For 15 MiB file-backed runs, the Pi child peaked at 446–600 MiB. These are local observations, not process-memory guarantees. Pi 1.6.1 [stops rescanning the accumulated JSONL buffer](https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/src/modes/rpc/jsonl.ts#L25-L36), but it is outside the candidate's supported range; its runtime RSS was not measured. This is not Gateway, Pi-Bolt Sandbox, image decoding, paid-model, or cross-platform release acceptance.
+Receiver RSS was measured separately and did not consistently drop. For 15 MiB file-backed runs, the Pi child peaked at 446–600 MiB. These are local observations, not process-memory guarantees. Pi 1.6.1 [stops rescanning the accumulated JSONL buffer](https://github.com/earendil-works/pi/blob/v1.6.1/packages/coding-agent/src/modes/rpc/jsonl.ts#L25-L36), but it was outside the supported range of the specific benchmark commit `feee07d`. The current 0.4 candidate supports 1.6.1; receiver RSS on 1.6.1 was not measured. This is not Gateway, Pi-Bolt Sandbox, image decoding, paid-model, or cross-platform release acceptance.
 
 ## 0.3.2 candidate scope
 
@@ -64,6 +64,9 @@ The historical development baseline `d27fb2c8de7abe2dedb6aec5aced08d4096eb766` p
 
 ## Real Pi acceptance
 
+For the 0.4 compatibility update, verified the SHA-256 pinned official macOS arm64 binaries and ran ten read-only RPCs plus clean exit/terminal delivery on **1.5.2, 1.6.0, 1.6.1, 1.7.0 and 1.8.0**. The four newly supported releases also consumed file ranges in `prompt`, `steer` and `follow_up`, and a 15 MiB file-backed prompt using an isolated offline hook that checked the complete Base64 field. No provider calls, Gateway/Pi-Bolt deployment, Linux or Windows real-Pi acceptance, or receiver RSS comparison were performed in this update.
+
+
 Separately authorized real acceptance completed on **macOS aarch64** on 2026-10-16. No credentials, generated conversations, private configuration or diagnostic traces are distributed in this repository.
 
 | Acceptance scope | Result and limits |
@@ -81,7 +84,7 @@ These local observations do not establish exhaustive model/event-variant coverag
 
 ## Candidate evidence
 
-The current gates also check generated Rustdoc HTML on every feature configuration with stable and exact 1.88.0. Local HTML file/fragment targets and project guide URLs are validated against the generated output and source snapshot; source line ranges and Rustdoc's encoded generic anchors are supported. External sites are not fetched by this check.
+The current gates also check generated Rustdoc HTML for the four full configurations and the five focused doc-only builds with stable and exact 1.88.0. Local HTML file/fragment targets and project guide URLs are validated against the generated output and source snapshot; source line ranges and Rustdoc's encoded generic anchors are supported. External sites are not fetched by this check.
 
 Each successful matrix job uploads **`release-evidence-<os>-<toolchain>`**, containing `release-evidence.json`. It records:
 

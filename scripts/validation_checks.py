@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import unquote, urlsplit
 
 APACHE_SHA256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+PI_18_MIT_SHA256 = "4780a6e9d4b2213784027092b8f305d49059728495fab1ddb93f3c6fb8b283c7"
 PI_MIT_SHA256 = "0457f5bcec3b3b211605dfb5d1a49042fd638f3686a410fe099c24a25af13c48"
 REQUIRED_FILES = {
     "Cargo.toml", "Cargo.toml.orig", "Cargo.lock", "LICENSE", "README.md", ".gitignore",
@@ -23,6 +24,7 @@ REQUIRED_FILES = {
     "scripts/prepare_consumer.py", "tests/public_paths.rs", "examples/injected.rs", "examples/native_session.rs",
     "src/lib.rs", "docs/compatibility.md", "docs/verification.md", "docs/publishing.md",
     "tests/fixtures/fake_pi.rs", "tests/fixtures/rpc_acceptance_extension.ts",
+    "tests/native_file_streaming.rs", "tests/support/file_input.rs", "tests/fixtures/rpc_file_input.ts",
     "tests/fixtures/rpc_retry_extension.ts", "tests/fixtures/rpc_live_tool.ts",
     "scripts/check-rustdoc.py",
     "scripts/record-evidence.py",
@@ -35,9 +37,9 @@ REQUIRED_FILES = {
     "tests/support/fake_process.rs", "tests/support/protocol_fixtures.rs",
 }
 PROTOCOL_FEATURES = {
-    "default": ["subprocess", "pi_1_4", "pi_1_5"],
+    "default": ["subprocess", "pi_1_7", "pi_1_8"],
     "subprocess": ["tokio/process"], "session_file": [],
-    "pi_1_3": [], "pi_1_4": [], "pi_1_5": [],
+    "pi_1_3": [], "pi_1_4": [], "pi_1_5": [], "pi_1_6": [], "pi_1_7": [], "pi_1_8": [],
 }
 PACKAGE_METADATA = {
     "name": "pi-rpc", "license": "Apache-2.0", "publish": ["crates-io"],
@@ -335,8 +337,10 @@ def check_package_contents(prefix, files, source_root=None, expected_commit=None
     require(manifest["version"] == original.get("version"), "manifest versions differ")
     require(manifest["description"] == original["description"], "manifest descriptions differ")
     require(hashlib.sha256(files["LICENSE"]).hexdigest() == APACHE_SHA256, "LICENSE is not exact official Apache-2.0 text")
-    notice = files["THIRD_PARTY_NOTICES.md"].partition(b"```text\n")[2].partition(b"\n```")[0]
-    require(hashlib.sha256(notice).hexdigest() == PI_MIT_SHA256, "missing or changed pinned Pi MIT notice")
+    notices = files["THIRD_PARTY_NOTICES.md"].split(b"```text\n")[1:]
+    notice_hashes = [hashlib.sha256(section.partition(b"\n```")[0]).hexdigest() for section in notices]
+    require(notice_hashes == [PI_MIT_SHA256, PI_18_MIT_SHA256],
+            "missing or changed pinned Pi MIT notice")
     check_ignore_policy(files[".gitignore"])
     require(not any(unwanted_package_file(n) for n in files), "unexpected sensitive/build file in package")
     # GitHub configuration stays tracked in Git, but is not distributed by Cargo.

@@ -1,5 +1,12 @@
 use pi_rpc::ProcessOptions;
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 use pi_rpc::{AutoProcess, PiClient, PiEvents, PiProcess, PiProtocol};
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> pi_rpc::Result<()> {
@@ -31,10 +38,35 @@ async fn main() -> pi_rpc::Result<()> {
             events,
             process,
         } => run(client, events, process).await,
+        #[cfg(feature = "pi_1_6")]
+        AutoProcess::V1_6 {
+            client,
+            events,
+            process,
+        } => run(client, events, process).await,
+        #[cfg(feature = "pi_1_7")]
+        AutoProcess::V1_7 {
+            client,
+            events,
+            process,
+        } => run(client, events, process).await,
+        #[cfg(feature = "pi_1_8")]
+        AutoProcess::V1_8 {
+            client,
+            events,
+            process,
+        } => run(client, events, process).await,
         _ => Err(pi_rpc::Error::Version),
     }
 }
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 async fn run<P: PiProtocol>(
     client: PiClient<P>,
     mut events: PiEvents<P>,

@@ -1,10 +1,10 @@
-//! Async, bounded Pi 1.3.0–1.5.2 RPC with statically versioned events.
+//! Async, bounded Pi 1.3.0–1.8.0 RPC with statically versioned events.
 //!
 //! See the [README](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/README.md)
 //! for the default-feature local-process example. It is included below when
-//! `subprocess` and `pi_1_5` are enabled; other builds document their enabled APIs.
+//! `subprocess` and `pi_1_8` are enabled; other builds document their enabled APIs.
 #![cfg_attr(
-    all(feature = "subprocess", feature = "pi_1_5"),
+    all(feature = "subprocess", feature = "pi_1_8"),
     doc = include_str!("../README.md")
 )]
 #![forbid(unsafe_code)]
@@ -28,17 +28,23 @@ pub use protocol::Pi13;
 pub use protocol::Pi14;
 #[cfg(feature = "pi_1_5")]
 pub use protocol::Pi15;
+#[cfg(feature = "pi_1_6")]
+pub use protocol::Pi16;
+#[cfg(feature = "pi_1_7")]
+pub use protocol::Pi17;
+#[cfg(feature = "pi_1_8")]
+pub use protocol::Pi18;
 pub use protocol::PiProtocol;
 #[cfg(feature = "subprocess")]
 pub use subprocess::{AutoProcess, PiProcess, ProcessOptions};
 pub use transport::{ConnectionInfo, Transport, VersionSource};
 
 /// Latest reviewed Pi release; not the entire supported version range.
-pub const PI_VERSION: &str = "1.5.2";
+pub const PI_VERSION: &str = "1.8.0";
 /// Inclusive supported range of canonical three-component Pi releases.
-pub const PI_VERSION_REQUIREMENT: &str = ">=1.3.0, <=1.5.2";
+pub const PI_VERSION_REQUIREMENT: &str = ">=1.3.0, <=1.8.0";
 /// Upstream commit of the latest reviewed release, [`PI_VERSION`].
-pub const SOURCE_COMMIT: &str = "b4afdddf44e059c67ccf5097e5317d913521b470";
+pub const SOURCE_COMMIT: &str = "867444aa64f64a5dd69efe74a620530fa5fd37ea";
 
 /// The connection owner observes the terminal cause. A waiting command may instead
 /// receive its own delivery status with that cause.

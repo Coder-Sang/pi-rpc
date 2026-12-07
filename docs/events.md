@@ -1,12 +1,12 @@
-# Consuming versioned Pi 1.3.0–1.5.2 events
+# Consuming versioned Pi 1.3.0–1.8.0 events
 
-`PiConnection::<P>::connect` returns `PiClient<P>`, a single `PiEvents<P>` consumer and the connection owner. `PiEvents<P>::recv().await` returns `Option<Result<P::Event>>`. Select events from `protocol::v1_3`, `v1_4` or `v1_5`; each namespace has distinct nominal Event, KnownEvent and AssistantEvent types. AutoConnection/AutoProcess preserve these typed handles in their version variant. See [migration](migration-0.3.md) for features and version selection. Events remain ordered across the whole session and are not scoped to the latest prompt. The host adapter owns conversation/SSE correlation and run-outcome policy. See the [README](../README.md) for connection ownership and the [compatibility contract](compatibility.md) for the supported version range, reviewed sources and limits.
+`PiConnection::<P>::connect` returns `PiClient<P>`, a single `PiEvents<P>` consumer and the connection owner. `PiEvents<P>::recv().await` returns `Option<Result<P::Event>>`. Select events from the matching module, `protocol::v1_3` through `protocol::v1_8`; each namespace has distinct nominal Event, KnownEvent and AssistantEvent types. AutoConnection/AutoProcess preserve these typed handles in their version variant. The default protocol features are `pi_1_7` and `pi_1_8`; older profiles are opt-in. See the [0.4 migration guide](migration-0.4.md) for feature selection. Events remain ordered across the whole session and are not scoped to the latest prompt. The host adapter owns conversation/SSE correlation and run-outcome policy. See the [README](../README.md) for connection ownership and the [compatibility contract](compatibility.md) for the supported version range, reviewed sources and limits.
 
 ## Event families
 
 | Outer variant | Meaning |
 |---|---|
-| `Event::Known` | One of the 24 supported ordinary audited Pi 1.3.0–1.5.2 event types |
+| `Event::Known` | One of the 24 supported ordinary audited Pi 1.3.0–1.8.0 event types |
 | `Event::Ui` | An extension UI request, including one-way notifications |
 | `Event::Unknown` | A record with an unrecognized string `type`; its complete JSON is preserved |
 | `Event::UncorrelatedResponse` | A validated command response with no ID |
@@ -114,3 +114,9 @@ Optional `Usage.cost.totalFromProvider` is retained in `Cost.extra`, including a
 ## Pi 1.5.1 and 1.5.2 behavior
 
 These patches use the same Pi15 event schema. Pi now normalizes queued steering/follow-up images before message events and persistence; preserve the delivered content, including image hints, rather than equating it with the submitted bytes. Cache warming defaults to `idle` instead of `streaming`, so eligible sessions can append `usage` entries with kind `cache_warm` after `agent_settled`. Such `entry_appended` events are session activity, not a new prompt or assistant response. The host configures warming and accounts for its cost; the SDK neither schedules nor suppresses it. See the [source review](compatibility.md#pi-151-and-152-source-review-2026-11-11).
+
+## Pi 1.6–1.8 event behavior
+
+These releases retain the audited RPC event shapes. The SDK keeps separate Pi16, Pi17 and Pi18 types without adding an event variant for the Pi 1.8 extension API [`appendUsage()`](https://github.com/earendil-works/pi/blob/867444aa64f64a5dd69efe74a620530fa5fd37ea/packages/coding-agent/src/core/agent-session.ts#L3632-L3635). That API delivers an existing `entry_appended` event with an `EntryData::Usage` payload. It is session accounting, not an assistant message or per-request total. Optional metadata such as `note` is retained.
+
+During session replacement, Pi can [subscribe to the new session before binding extensions](https://github.com/earendil-works/pi/blob/867444aa64f64a5dd69efe74a620530fa5fd37ea/packages/coding-agent/src/modes/rpc/rpc-mode.ts#L324-L338). An `entry_appended` from a session-start hook can therefore arrive **before** the response to `new_session`, `switch_session`, `fork` or `clone`. Consume session events while awaiting the command and correlate the response by RPC ID; do not interpret that response as the first possible event for the replacement session. See [the pinned source review](compatibility.md#pi-160180-source-review).

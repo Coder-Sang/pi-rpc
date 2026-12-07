@@ -52,6 +52,9 @@ pub struct BashResult {
     pub cancelled: bool,
     pub truncated: bool,
     pub full_output_path: Option<String>,
+    /// Why Pi could not save truncated output (Pi 1.6.1 and later).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub full_output_error: Option<String>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -233,5 +236,29 @@ impl Response {
             | "set_session_name" => Ok(()),
             _ => Ok(()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::BashResult;
+    use serde_json::json;
+
+    #[test]
+    fn bash_full_output_error_is_optional_and_preserved() {
+        let old = json!({"output":"partial","exitCode":0,"cancelled":false,
+                        "truncated":true,"fullOutputPath":"/tmp/output"});
+        let result: BashResult = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(result.full_output_error, None);
+        assert_eq!(serde_json::to_value(result).unwrap(), old);
+        let mut new = old;
+        new["fullOutputPath"] = serde_json::Value::Null;
+        new["fullOutputError"] = json!("unable to save output");
+        let result: BashResult = serde_json::from_value(new.clone()).unwrap();
+        assert_eq!(
+            result.full_output_error.as_deref(),
+            Some("unable to save output")
+        );
+        assert_eq!(serde_json::to_value(result).unwrap(), new);
     }
 }

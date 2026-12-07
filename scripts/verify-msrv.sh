@@ -38,7 +38,7 @@ for configuration in default all none session_only; do
   RUSTDOCFLAGS='-D warnings' cargo +1.88.0 doc --locked ${flags[@]+"${flags[@]}"} --no-deps
   "$python_command" scripts/check-rustdoc.py
 done
-for features in subprocess,pi_1_4 pi_1_5; do
+for features in subprocess,pi_1_4 pi_1_5 pi_1_6 pi_1_7 pi_1_8; do
   cargo +1.88.0 test --locked --no-default-features --features "$features" --doc
   RUSTDOCFLAGS='-D warnings' cargo +1.88.0 doc --locked --no-default-features --features "$features" --no-deps
   "$python_command" scripts/check-rustdoc.py

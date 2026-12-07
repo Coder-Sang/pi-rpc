@@ -6,7 +6,14 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 pub type Extra = Map<String, Value>;
 // Optional TypeScript numbers may be absent, but explicit null is not a number.
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 fn optional_number<'de, D>(d: D) -> std::result::Result<Option<f64>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -46,6 +53,12 @@ profile::protocol_version!(v1_3, Pi13, 3);
 profile::protocol_version!(v1_4, Pi14, 4);
 #[cfg(feature = "pi_1_5")]
 profile::protocol_version!(v1_5, Pi15, 5);
+#[cfg(feature = "pi_1_6")]
+profile::protocol_version!(v1_6, Pi16, 6);
+#[cfg(feature = "pi_1_7")]
+profile::protocol_version!(v1_7, Pi17, 7);
+#[cfg(feature = "pi_1_8")]
+profile::protocol_version!(v1_8, Pi18, 8);
 pub use message::{ContentBlock, Cost, ImageContent, ImageType, Message, MessageContent, Usage};
 pub use response::{
     BashResult, Commands, CompactionResult, Disposition, ExportPath, ForkMessage, ForkMessages,

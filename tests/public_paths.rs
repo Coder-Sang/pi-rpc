@@ -7,14 +7,15 @@ fn same_type<T>(_: Option<T>, _: Option<T>) {}
 
 #[test]
 fn protocol_range_and_latest_reviewed_release_remain_public() {
-    assert_eq!(pi_rpc::PI_VERSION, "1.5.2");
+    assert_eq!(pi_rpc::PI_VERSION, "1.8.0");
     assert_eq!(
         pi_rpc::SOURCE_COMMIT,
-        "b4afdddf44e059c67ccf5097e5317d913521b470"
+        "867444aa64f64a5dd69efe74a620530fa5fd37ea"
     );
-    assert_eq!(pi_rpc::PI_VERSION_REQUIREMENT, ">=1.3.0, <=1.5.2");
+    assert_eq!(pi_rpc::PI_VERSION_REQUIREMENT, ">=1.3.0, <=1.8.0");
     for version in [
-        "1.3.0", "1.3.1", "1.3.10", "1.4.0", "1.4.1", "1.4.10", "1.5.0", "1.5.1", "1.5.2",
+        "1.3.0", "1.3.1", "1.3.10", "1.4.0", "1.4.1", "1.4.10", "1.5.0", "1.5.1", "1.5.2", "1.6.0",
+        "1.6.1", "1.7.0", "1.8.0",
     ] {
         let transport =
             pi_rpc::Transport::new(tokio::io::empty(), tokio::io::sink(), version).unwrap();
@@ -25,9 +26,8 @@ fn protocol_range_and_latest_reviewed_release_remain_public() {
         "0.99.2",
         "1.1.0",
         "1.2.10",
-        "1.5.3",
-        "1.5.10",
-        "1.6.0",
+        "1.8.1",
+        "1.9.0",
         "1.10.0",
         "v1.3.0",
         "1.3.0 ",
@@ -132,7 +132,14 @@ fn shared_protocol_paths_and_wire_traits_remain_available() {
     let _encode: fn(&serde_json::Value, usize) -> pi_rpc::Result<Vec<u8>> = pi_rpc::codec::encode;
 }
 
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 fn profile_paths<P: pi_rpc::PiProtocol + pi_rpc::protocol::PiProtocol>() {
     fn send<T: Send>() {}
     comparable::<pi_rpc::protocol::Event<P>>();
@@ -206,7 +213,14 @@ fn profile_paths<P: pi_rpc::PiProtocol + pi_rpc::protocol::PiProtocol>() {
     }
 }
 
-#[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
+#[cfg(any(
+    feature = "pi_1_3",
+    feature = "pi_1_4",
+    feature = "pi_1_5",
+    feature = "pi_1_6",
+    feature = "pi_1_7",
+    feature = "pi_1_8"
+))]
 macro_rules! profile_test {
     ($test:ident, $module:ident, $profile:ident) => {
         #[test]
@@ -255,6 +269,12 @@ profile_test!(pi13_public_paths, v1_3, Pi13);
 profile_test!(pi14_public_paths, v1_4, Pi14);
 #[cfg(feature = "pi_1_5")]
 profile_test!(pi15_public_paths, v1_5, Pi15);
+#[cfg(feature = "pi_1_6")]
+profile_test!(pi16_public_paths, v1_6, Pi16);
+#[cfg(feature = "pi_1_7")]
+profile_test!(pi17_public_paths, v1_7, Pi17);
+#[cfg(feature = "pi_1_8")]
+profile_test!(pi18_public_paths, v1_8, Pi18);
 
 #[test]
 fn ui_timeouts_keep_the_u64_public_fields() {

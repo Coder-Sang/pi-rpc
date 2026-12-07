@@ -1,6 +1,6 @@
 //! Session operations on a scratch-only Pi session, optionally paid --compact.
-type PiProcess = pi_rpc::PiProcess<pi_rpc::Pi15>;
-use pi_rpc::protocol::v1_5::{Event, KnownEvent};
+type PiProcess = pi_rpc::PiProcess<pi_rpc::Pi18>;
+use pi_rpc::protocol::v1_8::{Event, KnownEvent};
 use pi_rpc::{Error, ProcessOptions, protocol::*};
 use std::path::PathBuf;
 
