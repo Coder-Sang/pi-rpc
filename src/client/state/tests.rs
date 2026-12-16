@@ -97,7 +97,7 @@ async fn command_final_admission_after_close_or_terminal_refunds_every_reservati
         let admission = client.admission.clone().try_acquire_owned().unwrap();
         let deadline = Instant::now() + Duration::from_secs(1);
         let plan = client
-            .plan_command("test-id", Command::Abort, deadline)
+            .plan_command("test-id", Command::Abort, deadline, None)
             .unwrap();
         let prepared = client.prepare_command(plan, deadline).unwrap();
         assert_eq!(client.admission.available_permits(), 0);

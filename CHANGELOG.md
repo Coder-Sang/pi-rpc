@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1-bolt.1 (Git-only)
+
+- Port the opt-in `bolt_message_id` profile from `0.4.0-bolt.1`: identified submissions require an exact ID echo and expose typed queue-tracking events.
+- Retain 0.4.1 incremental native session writing and file-backed historical images. Message ID tracking remains runtime-only and does not change the native session file format.
+- Continue to admit only the reviewed Pi-Bolt bases 1.5.0 and 1.5.2 for this profile. Off by default; `publish = false`.
+
 ## 0.4.1 — 2026-12-16
 
 - Stream native v3 JSONL sessions with `SessionFileWriter`: write entries one at a time without retaining earlier payloads or a full encoded file.

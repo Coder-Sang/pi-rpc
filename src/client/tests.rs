@@ -54,7 +54,7 @@ async fn small_record_releases_a_large_input_allocation_before_admission() {
     name.push_str("ok");
     let deadline = Instant::now() + Duration::from_secs(1);
     let payload = client
-        .plan_command("test-id", Command::SetSessionName { name }, deadline)
+        .plan_command("test-id", Command::SetSessionName { name }, deadline, None)
         .unwrap();
     let Payload::Buffered(bytes) = &payload else {
         panic!("short record must compact")
@@ -87,7 +87,7 @@ async fn ui_without_record_cap_charges_only_its_own_residency() {
     let actual = bytes.capacity();
     assert_eq!(client.budget.available_permits(), 256 - actual);
     let other = client
-        .plan_command("test-id", Command::Abort, deadline)
+        .plan_command("test-id", Command::Abort, deadline, None)
         .unwrap();
     let other = client.prepare_command(other, deadline).unwrap();
     assert!(client.budget.available_permits() > 0);
