@@ -22,6 +22,8 @@ use tokio::{
 
 mod auto;
 pub use auto::{AutoConnection, connect_auto};
+#[cfg(feature = "bolt_message_id")]
+mod bolt_message_id;
 mod commands;
 mod outbound;
 mod runtime;
@@ -309,6 +311,14 @@ impl<P: PiProtocol> PiClient<P> {
     /// pending record. Once writing starts, delivery can be uncertain.
     /// This method never retries a command.
     pub async fn command(&self, command: Command, options: CallOptions) -> Result<Response> {
+        self.command_record(command, options, None).await
+    }
+    async fn command_record(
+        &self,
+        command: Command,
+        options: CallOptions,
+        message_id: Option<std::sync::Arc<String>>,
+    ) -> Result<Response> {
         let timeout = options
             .timeout
             .unwrap_or(self.shared.config.command_timeout);
@@ -318,7 +328,7 @@ impl<P: PiProtocol> PiClient<P> {
         self.shared.check_open()?;
         let id = format!("pi-rpc-{}", self.ids.fetch_add(1, Ordering::Relaxed));
         let name = command.name();
-        let plan = self.plan_command(&id, command, deadline)?;
+        let plan = self.plan_command(&id, command, deadline, message_id)?;
         self.shared.check_command_capacity()?;
         let admission = self
             .admission

@@ -12,6 +12,7 @@ const MIN_IMAGE_BYTES: usize = b"{\"type\":\"image\",\"data\":\"\",\"mimeType\":
 pub(super) enum Part {
     Literal(&'static [u8]),
     Text(String),
+    SharedText(std::sync::Arc<String>),
     File(FileImage),
 }
 
@@ -20,8 +21,23 @@ pub(in crate::client) struct Record {
     pub(super) has_file: bool,
 }
 
+impl Part {
+    fn string(&self) -> Option<&String> {
+        match self {
+            Self::Text(s) => Some(s),
+            Self::SharedText(s) => Some(s.as_ref()),
+            _ => None,
+        }
+    }
+}
+
 impl Record {
-    pub(super) fn command(id: String, cmd: Command, max_resident: usize) -> Result<Self> {
+    pub(super) fn command(
+        id: String,
+        cmd: Command,
+        max_resident: usize,
+        message_id: Option<std::sync::Arc<String>>,
+    ) -> Result<Self> {
         let mut r = Self {
             parts: Vec::new(),
             has_file: false,
@@ -122,6 +138,11 @@ impl Record {
             | Command::GetMessages
             | Command::GetCommands => {}
         }
+        if let Some(message_id) = message_id {
+            r.literal(b",\"message_id\":\"");
+            r.parts.push(Part::SharedText(message_id));
+            r.literal(b"\"");
+        }
         r.literal(b"}");
         Ok(r)
     }
@@ -152,7 +173,9 @@ impl Record {
         let bound = self.parts.iter().try_fold(1usize, |total, part| {
             let size = match part {
                 Part::Literal(bytes) => bytes.len(),
-                Part::Text(value) => value.len().checked_mul(6)?,
+                Part::Text(_) | Part::SharedText(_) => {
+                    part.string().unwrap().len().checked_mul(6)?
+                }
                 Part::File(_) => return None,
             };
             total.checked_add(size).filter(|n| *n <= SMALL_BYTES)
@@ -164,7 +187,8 @@ impl Record {
         for part in &self.parts {
             match part {
                 Part::Literal(bytes) => cursor.write_all(bytes),
-                Part::Text(value) => {
+                Part::Text(_) | Part::SharedText(_) => {
+                    let value = part.string().unwrap();
                     let mut start = 0;
                     let raw = value.as_bytes();
                     let mut escaped = [0; 6];
@@ -252,7 +276,10 @@ impl Record {
         for part in &self.parts {
             let (lo, hi) = match part {
                 Part::Literal(s) => (s.len() as u128, s.len() as u128),
-                Part::Text(s) => (s.len() as u128, 6 * s.len() as u128),
+                Part::Text(_) | Part::SharedText(_) => {
+                    let s = part.string().unwrap();
+                    (s.len() as u128, 6 * s.len() as u128)
+                }
                 Part::File(f) => {
                     let n = 4 * u128::from(f.len).div_ceil(3);
                     (n, n)
@@ -269,7 +296,7 @@ impl Record {
         }
         let mut exact = min;
         for part in &self.parts {
-            if let Part::Text(s) = part {
+            if let Some(s) = part.string() {
                 for &byte in s.as_bytes() {
                     exact += u128::from(match escape(byte) {
                         Escape::None => 0_u8,
@@ -293,7 +320,7 @@ impl Record {
             .checked_mul(size_of::<Part>())
             .ok_or(error.clone())?;
         for part in &self.parts {
-            if let Part::Text(s) = part {
+            if let Some(s) = part.string() {
                 acc = acc.checked_add(s.capacity()).ok_or(error.clone())?;
             }
         }
@@ -374,6 +401,7 @@ mod tests {
                         },
                     },
                     4096,
+                    None,
                 )
                 .unwrap()
             };

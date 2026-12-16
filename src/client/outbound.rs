@@ -106,11 +106,13 @@ impl<P: PiProtocol> PiClient<P> {
         id: &str,
         command: Command,
         deadline: Instant,
+        message_id: Option<Arc<String>>,
     ) -> Result<Payload> {
         let record = Record::command(
             id.to_owned(),
             command,
             self.shared.config.max_writer_resident_bytes,
+            message_id,
         )?;
         self.plan(record, deadline)
     }

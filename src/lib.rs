@@ -1,6 +1,6 @@
 //! Async, bounded Pi 1.3.0–1.8.0 RPC with statically versioned events.
 //!
-//! See the [README](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/README.md)
+//! See the [README](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.0/README.md)
 //! for the default-feature local-process example. It is included below when
 //! `subprocess` and `pi_1_8` are enabled; other builds document their enabled APIs.
 #![cfg_attr(
@@ -35,6 +35,8 @@ pub use protocol::Pi17;
 #[cfg(feature = "pi_1_8")]
 pub use protocol::Pi18;
 pub use protocol::PiProtocol;
+#[cfg(feature = "bolt_message_id")]
+pub use protocol::bolt_message_id_v1::BoltMessageIdV1;
 #[cfg(feature = "subprocess")]
 pub use subprocess::{AutoProcess, PiProcess, ProcessOptions};
 pub use transport::{ConnectionInfo, Transport, VersionSource};

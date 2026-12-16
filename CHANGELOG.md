@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0-bolt.1 (Git-only)
+
+- Port the opt-in Pi-Bolt Message ID profile from the 0.3 branch: identified
+  submissions require an exact ID echo and expose typed queue-tracking events.
+- Share 0.4.0's streaming writer, including file-backed images and submission
+  deadlines. Unidentified commands, default official profiles, and automatic
+  protocol dispatch are unchanged.
+- Admit only the reviewed Pi-Bolt bases 1.5.0 and 1.5.2 for this profile.
+  Set `publish = false`; use a path dependency or a pinned Git commit.
+
 ## 0.4.0 — 2026-12-07
 
 - Extend Pi support through **1.8.0** with independently selectable Pi16, Pi17 and Pi18 profiles. Default protocol features move from Pi14/Pi15 to Pi17/Pi18; Pi13 through Pi16 are opt-in. Keep the 1.3.0 minimum, old fixed ranges (including the former 1.5.2 cap) and exact locks.
