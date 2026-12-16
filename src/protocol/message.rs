@@ -93,6 +93,13 @@ pub struct Message {
     #[serde(flatten)]
     pub fields: Extra,
 }
+#[cfg(feature = "session_file")]
+impl Message {
+    /// Validate the existing borrowed role and fields without rebuilding the Message as JSON.
+    pub(crate) fn validate_fields(&self) -> std::result::Result<(), String> {
+        validate_message(&self.role, &self.fields)
+    }
+}
 impl<'de> Deserialize<'de> for Message {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
         let mut fields = Extra::deserialize(d)?;

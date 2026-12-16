@@ -13,7 +13,9 @@ use std::collections::{HashMap, HashSet};
 mod builder;
 mod fields;
 mod index;
+mod writer;
 pub use builder::SessionFileBuilder;
+pub use writer::SessionFileWriter;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -28,6 +30,39 @@ pub struct SessionHeader {
     #[serde(flatten)]
     pub extra: Extra,
 }
+impl SessionHeader {
+    /// Constructs a native-v3 header. Validation occurs when constructing a
+    /// writer or validating a complete file.
+    pub fn new(
+        id: impl Into<String>,
+        timestamp: impl Into<String>,
+        cwd: impl Into<String>,
+    ) -> Self {
+        Self {
+            r#type: HeaderType::Session,
+            version: 3,
+            id: id.into(),
+            timestamp: timestamp.into(),
+            cwd: cwd.into(),
+            parent_session: None,
+            extra: Extra::new(),
+        }
+    }
+
+    fn validate_fields(&self) -> Result<()> {
+        if self.version != 3
+            || self.id.is_empty()
+            || self.timestamp.is_empty()
+            || self.cwd.is_empty()
+        {
+            return Err(Error::Protocol("invalid native session header".into()));
+        }
+        fields::reserved(
+            &self.extra,
+            &["type", "version", "id", "timestamp", "cwd", "parentSession"],
+        )
+    }
+}
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum HeaderType {
     #[serde(rename = "session")]
@@ -40,7 +75,8 @@ pub struct SessionFile {
     pub entries: Vec<SessionEntry>,
 }
 /// Serialized-size and entry-count quotas applied by [`SessionFile::parse`] and
-/// [`SessionFile::encode`]. These do not limit builder accumulation or process memory.
+/// [`SessionFile::encode`], [`SessionFile::write_to`] and [`SessionFileWriter`].
+/// These do not limit builder accumulation or process memory.
 /// JSON nesting is separately fixed at [`codec::MAX_JSON_DEPTH`].
 #[derive(Debug, Clone, Copy)]
 pub struct SessionLimits {
@@ -69,15 +105,7 @@ impl SessionFile {
         cwd: impl Into<String>,
     ) -> Self {
         Self {
-            header: SessionHeader {
-                r#type: HeaderType::Session,
-                version: 3,
-                id: id.into(),
-                timestamp: timestamp.into(),
-                cwd: cwd.into(),
-                parent_session: None,
-                extra: Extra::new(),
-            },
+            header: SessionHeader::new(id, timestamp, cwd),
             entries: Vec::new(),
         }
     }
@@ -156,6 +184,23 @@ impl SessionFile {
         self.validate()?;
         Ok(bytes)
     }
+    /// Writes existing history without allocating a complete encoded file.
+    ///
+    /// Like [`SessionFileWriter`], this may leave partial output on failure.
+    /// Write to a temporary destination and publish it only after success.
+    /// [`Self::encode`] remains the in-memory alternative with its existing
+    /// capacity-error precedence.
+    pub fn write_to(&self, output: &mut impl std::io::Write, limits: SessionLimits) -> Result<()> {
+        if self.entries.len() > limits.max_entries {
+            return Err(Error::Capacity("session entries"));
+        }
+        let mut writer = SessionFileWriter::new(output, &self.header, limits)?;
+        for entry in &self.entries {
+            writer.write_entry(entry)?;
+        }
+        writer.finish().map(|_| ())
+    }
+
     /// Appends a native message entry without changing or converting its role.
     /// Message timestamps are Unix milliseconds, entry timestamps are ISO strings.
     pub fn append_message(
@@ -186,17 +231,7 @@ impl SessionFile {
     /// Checks uniqueness, append-order parent links and branch-relative references.
     /// Multiple roots are valid. This does not rebuild Pi's compacted LLM context.
     pub fn validate(&self) -> Result<()> {
-        if self.header.version != 3
-            || self.header.id.is_empty()
-            || self.header.timestamp.is_empty()
-            || self.header.cwd.is_empty()
-        {
-            return Err(Error::Protocol("invalid native session header".into()));
-        }
-        fields::reserved(
-            &self.header.extra,
-            &["type", "version", "id", "timestamp", "cwd", "parentSession"],
-        )?;
+        self.header.validate_fields()?;
         json::check_serialized_depth(&self.header)?;
         let mut seen = HashSet::new();
         for e in &self.entries {
@@ -241,9 +276,7 @@ impl SessionFile {
                         .ok_or_else(|| {
                             Error::Protocol("context edit target is not on branch".into())
                         })?;
-                    if !matches!(&target.data,EntryData::Message{message} if matches!(message.role.as_str(),"user"|"assistant"|"toolResult"|"custom"))
-                        && !matches!(target.data, EntryData::CustomMessage { .. })
-                    {
+                    if !editable(&target.data) {
                         return Err(Error::Protocol(
                             "context edit target is not editable".into(),
                         ));
@@ -278,15 +311,20 @@ impl SessionFile {
         Ok(path)
     }
 }
+fn editable(data: &EntryData) -> bool {
+    matches!(data, EntryData::Message { message }
+        if matches!(message.role.as_str(), "user" | "assistant" | "toolResult" | "custom"))
+        || matches!(data, EntryData::CustomMessage { .. })
+}
+
 fn validate_message(message: &Message) -> Result<()> {
     fields::reserved(&message.fields, &["role"])?;
     // Native entry + message are two enclosing objects before any field value.
     for value in message.fields.values() {
         json::check_value_depth_at(value, 2)?;
     }
-    let value = json::to_value(message).map_err(|_| Error::Protocol("invalid message".into()))?;
-    json::decode::<Message>(&value)
-        .map(|_| ())
+    message
+        .validate_fields()
         .map_err(|_| Error::Protocol("invalid native message".into()))
 }
 /// Convenience constructor for a native user message, not history-as-prompt.

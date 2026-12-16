@@ -100,7 +100,7 @@ Run `cargo run --example injected --no-default-features --features pi_1_8` for a
 
 With `session_file`, build native v3 JSONL with `SessionFileBuilder`, or parse caller-supplied bytes with `SessionFile::parse`. Native roles, Usage, images, custom fields and branches are preserved. Session files are format-based and do not select a Pi protocol type.
 
-`encode()` returns a complete `Vec<u8>`; it does not stream to `Write`. `SessionLimits` adjusts record/file bytes and entry count during parsing/encoding. Builder appends do not enforce cumulative byte/count budgets. File delivery, permissions and atomic replacement belong to the host. See [native sessions](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.0/docs/native-sessions.md).
+Use `SessionFileWriter` to rebuild native JSONL one record at a time, or `SessionFile::write_to` to stream an existing session. `encode()` still returns a complete `Vec<u8>`. `SessionLimits` bounds record bytes, file bytes and entry counts during parsing, encoding and streaming. In-memory builder appends do not enforce cumulative budgets. Stage output in a temporary file and publish it only after successful finish; syncing, permissions and atomic replacement belong to the host. See [native sessions](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.0/docs/native-sessions.md).
 
 ## Stability and development
 

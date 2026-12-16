@@ -16,16 +16,29 @@ pub const MAX_JSON_DEPTH: usize = json::MAX_DEPTH;
 /// Serializes at most max_bytes of JSON (the LF terminator is excluded).
 /// Stops the serializer on its first write exceeding the budget.
 pub fn encode<T: Serialize>(value: &T, max_bytes: usize) -> Result<Vec<u8>> {
-    struct BoundedWriter {
-        bytes: Vec<u8>,
+    let mut bytes = Vec::new();
+    write_jsonl(value, max_bytes, &mut bytes)?;
+    Ok(bytes)
+}
+
+// Writes directly to a caller-owned destination. A failure may leave a partial
+// record, so callers must stage the destination until all checks succeed.
+pub(crate) fn write_jsonl<T: Serialize>(
+    value: &T,
+    max_bytes: usize,
+    output: &mut impl std::io::Write,
+) -> Result<usize> {
+    struct BoundedWriter<'a, W> {
+        output: &'a mut W,
+        count: usize,
         limit: usize,
         failure: Option<Error>,
         depth: json::DepthScanner,
     }
-    impl std::io::Write for BoundedWriter {
+    impl<W: std::io::Write> std::io::Write for BoundedWriter<'_, W> {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
             if self.failure.is_none() {
-                self.failure = if bytes.len() > self.limit.saturating_sub(self.bytes.len()) {
+                self.failure = if bytes.len() > self.limit - self.count {
                     Some(Error::Capacity("record bytes"))
                 } else {
                     self.depth.scan(bytes).err()
@@ -34,7 +47,11 @@ pub fn encode<T: Serialize>(value: &T, max_bytes: usize) -> Result<Vec<u8>> {
             if self.failure.is_some() {
                 return Err(std::io::Error::other("JSON output limit exceeded"));
             }
-            self.bytes.extend_from_slice(bytes);
+            if let Err(e) = self.output.write_all(bytes) {
+                self.failure = Some(Error::Transport(e.to_string()));
+                return Err(e);
+            }
+            self.count += bytes.len();
             Ok(bytes.len())
         }
         fn flush(&mut self) -> std::io::Result<()> {
@@ -42,7 +59,8 @@ pub fn encode<T: Serialize>(value: &T, max_bytes: usize) -> Result<Vec<u8>> {
         }
     }
     let mut writer = BoundedWriter {
-        bytes: Vec::new(),
+        output,
+        count: 0,
         limit: max_bytes,
         failure: None,
         depth: json::DepthScanner::default(),
@@ -53,8 +71,15 @@ pub fn encode<T: Serialize>(value: &T, max_bytes: usize) -> Result<Vec<u8>> {
         return Err(error);
     }
     result.map_err(|_| Error::Protocol("cannot encode JSON".into()))?;
-    writer.bytes.push(b'\n');
-    Ok(writer.bytes)
+    let total = writer
+        .count
+        .checked_add(1)
+        .ok_or(Error::Capacity("record bytes"))?;
+    writer
+        .output
+        .write_all(b"\n")
+        .map_err(|error| Error::Transport(error.to_string()))?;
+    Ok(total)
 }
 
 pub struct JsonlReader<R> {
