@@ -21,65 +21,102 @@ pub fn encode<T: Serialize>(value: &T, max_bytes: usize) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-// Writes directly to a caller-owned destination. A failure may leave a partial
-// record, so callers must stage the destination until all checks succeed.
+// One bounded line, possibly written in fragments. A failure may leave partial
+// output, so callers keep the destination staged until all checks succeed.
+pub(crate) struct JsonlOutput<'a, W> {
+    output: &'a mut W,
+    count: usize,
+    limit: usize,
+    failure: Option<Error>,
+    depth: json::DepthScanner,
+}
+impl<'a, W: std::io::Write> JsonlOutput<'a, W> {
+    pub(crate) fn new(output: &'a mut W, max_bytes: usize) -> Self {
+        Self {
+            output,
+            count: 0,
+            limit: max_bytes,
+            failure: None,
+            depth: json::DepthScanner::default(),
+        }
+    }
+
+    #[cfg(feature = "session_file")]
+    pub(crate) fn require_room(&self, bytes: u128) -> Result<()> {
+        // Used for file-derived sizes before performing the corresponding I/O.
+        if bytes > (self.limit - self.count) as u128 {
+            return Err(Error::Capacity("record bytes"));
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "session_file")]
+    pub(crate) fn fragment(&mut self, bytes: &[u8]) -> Result<()> {
+        // Only trusted framing and already-encoded Base64 use this entrypoint.
+        use std::io::Write;
+        self.write_all(bytes).map_err(|e| {
+            self.failure
+                .clone()
+                .unwrap_or_else(|| Error::Transport(e.to_string()))
+        })
+    }
+
+    pub(crate) fn value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<()> {
+        let mut serializer = serde_json::Serializer::new(&mut *self);
+        let result = value.serialize(serde_stacker::Serializer::new(&mut serializer));
+        if let Some(error) = &self.failure {
+            return Err(error.clone());
+        }
+        result.map_err(|_| Error::Protocol("cannot encode JSON".into()))
+    }
+
+    pub(crate) fn finish(self) -> Result<usize> {
+        if let Some(error) = self.failure {
+            return Err(error);
+        }
+        let total = self
+            .count
+            .checked_add(1)
+            .ok_or(Error::Capacity("record bytes"))?;
+        self.output
+            .write_all(b"\n")
+            .map_err(|error| Error::Transport(error.to_string()))?;
+        Ok(total)
+    }
+}
+impl<W: std::io::Write> std::io::Write for JsonlOutput<'_, W> {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        if self.failure.is_none() {
+            self.failure = if bytes.len() > self.limit - self.count {
+                Some(Error::Capacity("record bytes"))
+            } else {
+                self.depth.scan(bytes).err()
+            };
+        }
+        if self.failure.is_some() {
+            return Err(std::io::Error::other("JSON output limit exceeded"));
+        }
+        if let Err(e) = self.output.write_all(bytes) {
+            self.failure = Some(Error::Transport(e.to_string()));
+            return Err(e);
+        }
+        self.count += bytes.len();
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 pub(crate) fn write_jsonl<T: Serialize>(
     value: &T,
     max_bytes: usize,
     output: &mut impl std::io::Write,
 ) -> Result<usize> {
-    struct BoundedWriter<'a, W> {
-        output: &'a mut W,
-        count: usize,
-        limit: usize,
-        failure: Option<Error>,
-        depth: json::DepthScanner,
-    }
-    impl<W: std::io::Write> std::io::Write for BoundedWriter<'_, W> {
-        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-            if self.failure.is_none() {
-                self.failure = if bytes.len() > self.limit - self.count {
-                    Some(Error::Capacity("record bytes"))
-                } else {
-                    self.depth.scan(bytes).err()
-                };
-            }
-            if self.failure.is_some() {
-                return Err(std::io::Error::other("JSON output limit exceeded"));
-            }
-            if let Err(e) = self.output.write_all(bytes) {
-                self.failure = Some(Error::Transport(e.to_string()));
-                return Err(e);
-            }
-            self.count += bytes.len();
-            Ok(bytes.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let mut writer = BoundedWriter {
-        output,
-        count: 0,
-        limit: max_bytes,
-        failure: None,
-        depth: json::DepthScanner::default(),
-    };
-    let mut serializer = serde_json::Serializer::new(&mut writer);
-    let result = value.serialize(serde_stacker::Serializer::new(&mut serializer));
-    if let Some(error) = writer.failure {
-        return Err(error);
-    }
-    result.map_err(|_| Error::Protocol("cannot encode JSON".into()))?;
-    let total = writer
-        .count
-        .checked_add(1)
-        .ok_or(Error::Capacity("record bytes"))?;
-    writer
-        .output
-        .write_all(b"\n")
-        .map_err(|error| Error::Transport(error.to_string()))?;
-    Ok(total)
+    let mut line = JsonlOutput::new(output, max_bytes);
+    line.value(value)?;
+    line.finish()
 }
 
 pub struct JsonlReader<R> {

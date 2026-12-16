@@ -4,6 +4,7 @@
 
 - Stream native v3 JSONL sessions with `SessionFileWriter`: write entries one at a time without retaining earlier payloads or a full encoded file.
 - Add `SessionFile::write_to` for existing in-memory history, preserving the original `encode` API. Staged output is caller-owned and must not be published until successful validation and finish.
+- Stream native user-message image blocks from open file ranges through bounded scratch, retaining mixed block order and standard inline Base64.
 - Keep the native format, Pi compatibility, default features and Rust 1.88 minimum unchanged.
 
 ## 0.4.0 — 2026-12-07

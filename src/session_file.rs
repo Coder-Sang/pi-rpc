@@ -12,9 +12,11 @@ use std::collections::{HashMap, HashSet};
 
 mod builder;
 mod fields;
+mod file_images;
 mod index;
 mod writer;
 pub use builder::SessionFileBuilder;
+pub use file_images::SessionUserContentBlock;
 pub use writer::SessionFileWriter;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

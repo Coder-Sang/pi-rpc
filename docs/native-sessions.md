@@ -65,6 +65,38 @@ fn rebuild(
 
 An input, validation, capacity or I/O failure can leave partial bytes in the staging file; the host discards it on any failure. An entry error also permanently poisons its writer: later calls and `finish` return the first error. Dropping a writer is not a substitute for a successful `finish`. The SDK does not open, rename, or sync files, and does not select permissions or an overwrite policy. If crash durability requires syncing the parent directory after rename, handle that separately. The caller must also coordinate concurrent readers or writers. This is synchronous I/O; an async host should use a blocking worker as appropriate.
 
+### Stream images from open files
+
+For native **user-role** history, `SessionFileWriter::write_user_message` accepts ordered text and image blocks. A file-backed block borrows a `FileImage` (an open file with a byte offset and length) and a MIME string:
+
+```rust,no_run
+use pi_rpc::{
+    protocol::FileImage,
+    session_file::{SessionFileWriter, SessionUserContentBlock},
+};
+use std::{fs::File, io::Write};
+
+fn append_image<W: Write>(
+    writer: &mut SessionFileWriter<W>,
+    file: File,
+    offset: u64,
+    len: u64,
+    parent: Option<&str>,
+) -> pi_rpc::Result<()> {
+    let image = FileImage { file, offset, len };
+    writer.write_user_message(
+        "new-entry", parent, "2026-10-02T12:00:01.000Z", 1790942401000,
+        &[SessionUserContentBlock::FileImage { image: &image, mime_type: "image/png" }],
+    )
+}
+```
+
+Mix multiple file ranges with `SessionUserContentBlock::Inline(&block)` for native text or an already encoded image. Order is preserved. File ranges become ordinary inline, padded Base64 image blocks: no file path, handle, range or source metadata enters JSONL. Empty ranges encode as an empty string. Text and MIME characters are JSON-escaped. The writer does not verify the actual image format or transform its bytes.
+
+The writer reuses 48 KiB of raw scratch and 64 KiB of encoding scratch per record with nonempty file ranges, independently of image size. Record and file budgets still count the full encoded bytes. The host must keep each range unchanged during the call. Unix uses positional reads without changing the cursor. On platforms without position-preserving offset reads (including Windows), the writer saves and restores the cursor; callers must not concurrently use the same cursor, including cloned file handles. Treat range overflow, early EOF, cursor or sink errors as a failed rebuild: discard staged output. No partial record is safe to publish.
+
+This typed path supports user block arrays only. For other roles, text-string content, or top-level user extension fields, keep using `write_entry` with existing native entries. This is separate from file-backed **RPC** input and does not change the Pi transport protocol.
+
 ## JSONL shape and Usage
 
 The first line is a session header. Every following line is a complete entry; encoding ends each line with LF. CRLF input is accepted, but missing final LF is rejected. The example values below are illustrative, not a model invocation or billing estimate:
@@ -89,7 +121,7 @@ fn attach_usage(
 
 Then pass that message to `append_message`. The SDK preserves supplied usage and checks its structure; it does not tokenize content, derive fees, verify usage totals against content, or generate a session-wide total. User messages do not require usage. Independent `EntryData::Usage` records are also supported for operation usage, with `kind`, provider, model and usage fields.
 
-Image content uses native blocks such as `{"type":"image","data":"BASE64_DATA","mimeType":"image/png"}`. The data stays inline in the JSON; the SDK does not resize or load images from a path. Base64 and the surrounding message/envelope count toward byte limits. See [RPC image budgets](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/connections.md#bounds-and-backpressure) for transport limits, which are configured separately.
+Image content uses native blocks such as `{"type":"image","data":"BASE64_DATA","mimeType":"image/png"}`. The data stays inline in the JSON; the SDK does not resize images or open paths. For native user entries with an opened file, the streaming writer can encode a selected byte range directly. Base64 and the surrounding message/envelope count toward byte limits. See [RPC image budgets](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/docs/connections.md#bounds-and-backpressure) for transport limits, which are configured separately.
 
 ## Limits and memory
 

@@ -50,22 +50,23 @@ fn usage(usage: &Usage) -> Result<()> {
 pub(super) fn content(content: &MessageContent) -> Result<()> {
     if let MessageContent::Blocks(blocks) = content {
         for block in blocks {
-            match block {
-                ContentBlock::Text { extra, .. } => {
-                    reserved(extra, &["type", "text", "textSignature"])
-                }
-                ContentBlock::Thinking { extra, .. } => reserved(
-                    extra,
-                    &["type", "thinking", "thinkingSignature", "redacted"],
-                ),
-                ContentBlock::Image { extra, .. } => reserved(extra, &["type", "data", "mimeType"]),
-                ContentBlock::ToolCall { extra, .. } => {
-                    reserved(extra, &["type", "id", "name", "arguments"])
-                }
-            }?;
+            self::block(block)?;
         }
     }
     Ok(())
+}
+pub(super) fn block(block: &ContentBlock) -> Result<()> {
+    match block {
+        ContentBlock::Text { extra, .. } => reserved(extra, &["type", "text", "textSignature"]),
+        ContentBlock::Thinking { extra, .. } => reserved(
+            extra,
+            &["type", "thinking", "thinkingSignature", "redacted"],
+        ),
+        ContentBlock::Image { extra, .. } => reserved(extra, &["type", "data", "mimeType"]),
+        ContentBlock::ToolCall { extra, .. } => {
+            reserved(extra, &["type", "id", "name", "arguments"])
+        }
+    }
 }
 pub(super) fn entry(data: &EntryData) -> Result<()> {
     let fields = match data {

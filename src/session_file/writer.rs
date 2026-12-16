@@ -1,5 +1,8 @@
 //! Incremental native-session output with compact branch metadata.
-use super::{SessionHeader, SessionLimits, editable, fields, validate_message};
+use super::{
+    SessionHeader, SessionLimits, SessionUserContentBlock, editable, fields, file_images,
+    validate_message,
+};
 use crate::{
     Error, Result, codec,
     protocol::{EntryData, SessionEntry},
@@ -54,31 +57,77 @@ impl<W: Write> SessionFileWriter<W> {
     ///
     /// An error poisons this writer, even if that entry emitted no bytes.
     pub fn write_entry(&mut self, entry: &SessionEntry) -> Result<()> {
+        self.append_guarded(|writer| writer.write_entry_inner(entry))
+    }
+
+    /// Writes a native user message with ordered text and/or image blocks.
+    /// File ranges are read in bounded chunks, then encoded as ordinary inline
+    /// Base64; no raw image or encoded body is accumulated. No file is opened
+    /// by this method. The caller must keep each opened range stable and, on
+    /// platforms without positional reads, avoid concurrent cursor access.
+    ///
+    /// Only native user history uses this API. For other roles or user-specific
+    /// extension fields, use [`Self::write_entry`] with existing native values.
+    /// As with `write_entry`, an error poisons the writer.
+    pub fn write_user_message(
+        &mut self,
+        id: &str,
+        parent_id: Option<&str>,
+        timestamp: &str,
+        timestamp_ms: u64,
+        blocks: &[SessionUserContentBlock<'_>],
+    ) -> Result<()> {
+        self.append_guarded(|writer| {
+            let parent = writer.validate_identity(id, parent_id, timestamp)?;
+            for block in blocks {
+                block.validate()?;
+            }
+            writer.remaining -= record_line(
+                &mut writer.output,
+                writer.limits,
+                writer.remaining,
+                |line| {
+                    file_images::write_user_entry(
+                        line,
+                        id,
+                        parent_id,
+                        timestamp,
+                        timestamp_ms,
+                        blocks,
+                    )
+                },
+            )?;
+            writer.remember(id, parent, true);
+            Ok(())
+        })
+    }
+
+    fn append_guarded(&mut self, append: impl FnOnce(&mut Self) -> Result<()>) -> Result<()> {
         if let Some(error) = &self.failure {
             return Err(error.clone());
         }
-        let result = self.write_entry_inner(entry);
+        let result = append(self);
         if let Err(error) = &result {
             self.failure = Some(error.clone());
         }
         result
     }
 
-    fn write_entry_inner(&mut self, entry: &SessionEntry) -> Result<()> {
+    fn validate_identity(
+        &self,
+        id: &str,
+        parent_id: Option<&str>,
+        timestamp: &str,
+    ) -> Result<Option<usize>> {
         if self.forest.nodes.len() >= self.limits.max_entries {
             return Err(Error::Capacity("session entries"));
         }
-        if entry.id.is_empty()
-            || entry.timestamp.is_empty()
-            || self.forest.ids.contains_key(&entry.id)
-        {
+        if id.is_empty() || timestamp.is_empty() || self.forest.ids.contains_key(id) {
             return Err(Error::Protocol(
                 "invalid or duplicate session entry ID".into(),
             ));
         }
-        let parent = entry
-            .parent_id
-            .as_ref()
+        parent_id
             .map(|id| {
                 self.forest
                     .ids
@@ -86,7 +135,17 @@ impl<W: Write> SessionFileWriter<W> {
                     .copied()
                     .ok_or_else(|| Error::Protocol("session parent must precede child".into()))
             })
-            .transpose()?;
+            .transpose()
+    }
+
+    fn remember(&mut self, id: &str, parent: Option<usize>, editable: bool) {
+        self.unresolved_labels.remove(id);
+        self.forest.insert(id.to_owned(), parent, editable);
+    }
+
+    fn write_entry_inner(&mut self, entry: &SessionEntry) -> Result<()> {
+        let parent =
+            self.validate_identity(&entry.id, entry.parent_id.as_deref(), &entry.timestamp)?;
         fields::entry(&entry.data)?;
         if let EntryData::Message { message } = &entry.data {
             validate_message(message)?;
@@ -117,9 +176,7 @@ impl<W: Write> SessionFileWriter<W> {
         // The bounded direct serializer also checks actual wire nesting, even
         // for values nested inside typed records or header/entry extensions.
         self.remaining -= record(&mut self.output, entry, self.limits, self.remaining)?;
-        self.unresolved_labels.remove(&entry.id);
-        self.forest
-            .insert(entry.id.clone(), parent, editable(&entry.data));
+        self.remember(&entry.id, parent, editable(&entry.data));
         if let EntryData::Label { target_id, .. } = &entry.data
             && !self.forest.ids.contains_key(target_id)
         {
@@ -147,22 +204,34 @@ impl<W: Write> SessionFileWriter<W> {
     }
 }
 
-fn record(
-    output: &mut impl Write,
+fn record<W: Write>(
+    output: &mut W,
     value: &impl Serialize,
     limits: SessionLimits,
     remaining: usize,
 ) -> Result<usize> {
+    record_line(output, limits, remaining, |line| line.value(value))
+}
+
+fn record_line<W: Write>(
+    output: &mut W,
+    limits: SessionLimits,
+    remaining: usize,
+    write: impl FnOnce(&mut codec::JsonlOutput<'_, W>) -> Result<()>,
+) -> Result<usize> {
     let body_budget = remaining
         .checked_sub(1)
         .ok_or(Error::Capacity("session file bytes"))?;
-    codec::write_jsonl(value, limits.max_record_bytes.min(body_budget), output).map_err(|error| {
-        if error == Error::Capacity("record bytes") && body_budget < limits.max_record_bytes {
-            Error::Capacity("session file bytes")
-        } else {
-            error
-        }
-    })
+    let mut line = codec::JsonlOutput::new(output, limits.max_record_bytes.min(body_budget));
+    write(&mut line)
+        .and_then(|()| line.finish())
+        .map_err(|error| {
+            if error == Error::Capacity("record bytes") && body_budget < limits.max_record_bytes {
+                Error::Capacity("session file bytes")
+            } else {
+                error
+            }
+        })
 }
 
 #[derive(Default)]

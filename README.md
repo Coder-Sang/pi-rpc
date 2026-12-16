@@ -35,7 +35,7 @@ For the published 0.3 API, use `pi-rpc = "0.3.2"` and the [0.3.2 README](https:/
 | `pi_1_6` | No | `Pi16` and `protocol::v1_6`, Pi 1.6.x |
 | `pi_1_7` | Yes | `Pi17` and `protocol::v1_7`, Pi 1.7.x |
 | `pi_1_8` | Yes | `Pi18` and `protocol::v1_8`, Pi 1.8.0 |
-| `session_file` | No | Native v3 parsing, encoding and `SessionFileBuilder` |
+| `session_file` | No | Native v3 parsing, encoding and streaming |
 
 Protocol features are additive. All connections must also satisfy the global 1.3.0–1.8.0 range. For a local Pi 1.8 process, compile only that profile with `default-features = false, features = ["subprocess", "pi_1_8"]`. For Transport-only Pi 1.4, use `default-features = false, features = ["pi_1_4"]`. Auto selection considers only enabled profiles; `expected_version` does not control compilation. Native sessions and JSONL codec utilities work without a protocol feature; connecting requires one. No protocol feature changes another version's event type.
 
@@ -100,7 +100,7 @@ Run `cargo run --example injected --no-default-features --features pi_1_8` for a
 
 With `session_file`, build native v3 JSONL with `SessionFileBuilder`, or parse caller-supplied bytes with `SessionFile::parse`. Native roles, Usage, images, custom fields and branches are preserved. Session files are format-based and do not select a Pi protocol type.
 
-Use `SessionFileWriter` to rebuild native JSONL one record at a time, or `SessionFile::write_to` to stream an existing session. `encode()` still returns a complete `Vec<u8>`. `SessionLimits` bounds record bytes, file bytes and entry counts during parsing, encoding and streaming. In-memory builder appends do not enforce cumulative budgets. Stage output in a temporary file and publish it only after successful finish; syncing, permissions and atomic replacement belong to the host. See [native sessions](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.1/docs/native-sessions.md).
+Use `SessionFileWriter` to rebuild native JSONL one record at a time, or `SessionFile::write_to` to stream an existing session. Native user entries can stream inline image data from open file ranges without materializing it as Base64 first. `encode()` still returns a complete `Vec<u8>`. `SessionLimits` bounds record bytes, file bytes and entry counts during parsing, encoding and streaming. In-memory builder appends do not enforce cumulative budgets. Stage output in a temporary file and publish it only after successful finish; syncing, permissions and atomic replacement belong to the host. See [native sessions](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.1/docs/native-sessions.md).
 
 ## Stability and development
 
