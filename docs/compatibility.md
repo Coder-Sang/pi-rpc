@@ -1,6 +1,6 @@
 # Source coverage and compatibility
 
-**Unreleased pi-rpc 0.4.0** covers **Pi 1.3.0–1.8.0** with Rust **1.88**. Defaults compile Pi 1.7 and 1.8 with local subprocess support; Pi 1.3–1.6 are separately selectable. The latest reviewed upstream release for 0.4 is [Pi 1.8.0](https://github.com/earendil-works/pi/releases/tag/v1.8.0).
+**pi-rpc 0.4.1** covers **Pi 1.3.0–1.8.0** with Rust **1.88**. Defaults compile Pi 1.7 and 1.8 with local subprocess support; Pi 1.3–1.6 are separately selectable. The latest reviewed upstream release for 0.4 is [Pi 1.8.0](https://github.com/earendil-works/pi/releases/tag/v1.8.0).
 
 Published **pi-rpc 0.3.2** covers **Pi 1.3.0–1.5.2**. Its reviewed baseline is [Pi 1.5.2](https://github.com/earendil-works/pi/releases/tag/v1.5.2), commit [`b4afdddf44e059c67ccf5097e5317d913521b470`](https://github.com/earendil-works/pi/tree/b4afdddf44e059c67ccf5097e5317d913521b470). Published 0.3.0/0.3.1 retain their Pi 1.3.0–1.5.0 range. Published 0.2.2 retains Pi 1.1.0–1.4.0 and its previous API; published 0.2.1/0.2.0 and 0.1.0 retain their historical contracts. No upstream executable or source is vendored. Project code remains [Apache-2.0](../LICENSE), with [retained Pi MIT notices](../THIRD_PARTY_NOTICES.md).
 

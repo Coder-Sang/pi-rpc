@@ -1,6 +1,6 @@
 # Release provenance and package review
 
-The unreleased **0.4.0** source covers **Pi 1.3.0–1.8.0 / Rust 1.88**. See the [pinned Pi 1.6–1.8 sources](compatibility.md#pi-160180-source-review) and [retained license notices](../THIRD_PARTY_NOTICES.md).
+The **0.4.1** source covers **Pi 1.3.0–1.8.0 / Rust 1.88**. See the [pinned Pi 1.6–1.8 sources](compatibility.md#pi-160180-source-review) and [retained license notices](../THIRD_PARTY_NOTICES.md).
 
 The published **0.3.2** source supports **Pi 1.3.0–1.5.2 / Rust 1.88** with project-authored version profiles, typed clients and auto dispatch. Complete fixed Git trees and changed implementations were compared for [1.5.1/1.5.2](compatibility.md#pi-151-and-152-source-review-2026-11-11), alongside retained historical source-archive reviews. The seven historical sources reviewed through 1.5.2, have identical MIT license bytes. Version 0.3.2 admits 1.3.0–1.5.2; 0.3.0/0.3.1 retain their original upper bound. Published 0.2.2 retains its original source/API/range. Source review, [candidate verification](verification.md#candidate-evidence) and [real acceptance](verification.md#real-pi-acceptance) are separate evidence.
 

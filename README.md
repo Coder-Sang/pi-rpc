@@ -8,11 +8,11 @@ A bounded, asynchronous Tokio JSONL client with versioned protocol types for Pi.
 
 | Version | Pi support | Minimum Rust |
 |---|---|---|
-| **0.4.0** | **>=1.3.0, <=1.8.0**, streaming input | **1.88**, edition 2024 |
+| **0.4.1** | **>=1.3.0, <=1.8.0**, streaming RPC input and native session output | **1.88**, edition 2024 |
 | **0.3.2** | **>=1.3.0, <=1.5.2**, previous versioned API | **1.88**, edition 2024 |
 | **0.2.2** | **>=1.1.0, <=1.4.0**, previous API | **1.88**, edition 2024 |
 
-Version **0.4.0** changes the Rust input API without changing Pi JSONL. See the [migration guide](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.0/docs/migration-0.4.md) and [changelog](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.0/CHANGELOG.md). The badges describe registry packages, hosted API documentation and CI on main.
+Version **0.4.1** adds incremental native session JSONL writing without changing the format. Version **0.4.0** introduced the typed streaming RPC input API. See the [migration guide](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.1/docs/migration-0.4.md) and [changelog](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.1/CHANGELOG.md). The badges describe registry packages, hosted API documentation and CI on main.
 
 ## Installation and features
 
@@ -20,7 +20,7 @@ Use Rust **1.88+** and install a supported Pi release separately. Add the regist
 
 ```toml
 [dependencies]
-pi-rpc = "0.4.0"
+pi-rpc = "0.4.1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 ```
 
@@ -89,7 +89,7 @@ Run `cargo run --example injected --no-default-features --features pi_1_8` for a
 ## Events, ownership and limits
 
 - `PiEvents<P>` returns only `P::Event`. Each supported minor has distinct `Event`, `KnownEvent` and `AssistantEvent` types. Provider, tool and extension payloads remain open JSON; the SDK does not infer provider semantics.
-- All 33 commands have typed methods. Prompt acceptance means started, queued or handled; it does not mean completion. Events form one ordered session stream, generally without originating command IDs. See [event consumption](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.0/docs/events.md).
+- All 33 commands have typed methods. Prompt acceptance means started, queued or handled; it does not mean completion. Events form one ordered session stream, generally without originating command IDs. See [event consumption](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.1/docs/events.md).
 - Choose `UiPolicy::Manual` before connecting to answer dialogs. The default cancels dialogs and still delivers their events. One-way UI notifications receive no reply.
 - Keep the connection/process owner alive. Dropping a client clone is inert; dropping an owner stops I/O and a local process owner also signals child termination. Explicit close/termination waits for cleanup while the runtime lives.
 - `clear_queue`, `abort`, orderly `close` and forced `terminate` have separate meanings. Cancelled or timed-out commands can have uncertain outcomes; the SDK does not automatically retry them.
@@ -100,7 +100,7 @@ Run `cargo run --example injected --no-default-features --features pi_1_8` for a
 
 With `session_file`, build native v3 JSONL with `SessionFileBuilder`, or parse caller-supplied bytes with `SessionFile::parse`. Native roles, Usage, images, custom fields and branches are preserved. Session files are format-based and do not select a Pi protocol type.
 
-Use `SessionFileWriter` to rebuild native JSONL one record at a time, or `SessionFile::write_to` to stream an existing session. `encode()` still returns a complete `Vec<u8>`. `SessionLimits` bounds record bytes, file bytes and entry counts during parsing, encoding and streaming. In-memory builder appends do not enforce cumulative budgets. Stage output in a temporary file and publish it only after successful finish; syncing, permissions and atomic replacement belong to the host. See [native sessions](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.0/docs/native-sessions.md).
+Use `SessionFileWriter` to rebuild native JSONL one record at a time, or `SessionFile::write_to` to stream an existing session. `encode()` still returns a complete `Vec<u8>`. `SessionLimits` bounds record bytes, file bytes and entry counts during parsing, encoding and streaming. In-memory builder appends do not enforce cumulative budgets. Stage output in a temporary file and publish it only after successful finish; syncing, permissions and atomic replacement belong to the host. See [native sessions](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.1/docs/native-sessions.md).
 
 ## Stability and development
 
@@ -108,6 +108,6 @@ Version 0.4 retains the versioned protocol profiles and requires Rust 1.88 or la
 
 Development uses current stable Rust with rustfmt/Clippy and exact Rust 1.88.0, Bash, Git, Python 3.11+ and a native C/assembly compiler. Windows requires Git Bash, MSVC and the Windows SDK. Normal verification uses only in-memory transports and compiled fake processes.
 
-Read `CONTRIBUTING.md`, `docs/verification.md` and `docs/publishing.md` in this checkout. [Real acceptance](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.0/docs/acceptance.md) is separately opt-in and may persist settings or incur charges. Synthetic verification does not establish real-Pi or paid-model acceptance; candidate evidence is recorded separately.
+Read `CONTRIBUTING.md`, `docs/verification.md` and `docs/publishing.md` in this checkout. [Real acceptance](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.1/docs/acceptance.md) is separately opt-in and may persist settings or incur charges. Synthetic verification does not establish real-Pi or paid-model acceptance; candidate evidence is recorded separately.
 
-Project code and documentation use [Apache-2.0](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.0/LICENSE), with [third-party notices](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.0/THIRD_PARTY_NOTICES.md). See [provenance](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.0/docs/provenance.md) and [security reporting](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.0/SECURITY.md).
+Project code and documentation use [Apache-2.0](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.1/LICENSE), with [third-party notices](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.1/THIRD_PARTY_NOTICES.md). See [provenance](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.1/docs/provenance.md) and [security reporting](https://github.com/Coder-Sang/pi-rpc/blob/v0.4.1/SECURITY.md).

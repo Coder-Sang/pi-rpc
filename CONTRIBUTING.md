@@ -1,6 +1,6 @@
 # Contributing
 
-Read the [README](README.md), [connection contract](docs/connections.md) and [compatibility notes](docs/compatibility.md) before changing behavior. This checkout targets unreleased 0.4.0; published 0.3.2 retains its previous API. See [the 0.4 migration guide](docs/migration-0.4.md) for changes to commands, limits and default protocol features. Explicit protocol types, additive features and the Rust 1.88 minimum remain. Use the main-branch contributor guide for current development requirements; tagged guides describe their release snapshot.
+Read the [README](README.md), [connection contract](docs/connections.md) and [compatibility notes](docs/compatibility.md) before changing behavior. This checkout targets 0.4.1. Published 0.3.2 retains its previous RPC input API. See [the 0.4 migration guide](docs/migration-0.4.md) for changes to commands, limits and default protocol features. Explicit protocol types, additive features and the Rust 1.88 minimum remain. Use the main-branch contributor guide for current development requirements; tagged guides describe their release snapshot.
 
 ## Development requirements
 

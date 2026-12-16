@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1 — 2026-12-16
+
+- Stream native v3 JSONL sessions with `SessionFileWriter`: write entries one at a time without retaining earlier payloads or a full encoded file.
+- Add `SessionFile::write_to` for existing in-memory history, preserving the original `encode` API. Staged output is caller-owned and must not be published until successful validation and finish.
+- Keep the native format, Pi compatibility, default features and Rust 1.88 minimum unchanged.
+
 ## 0.4.0 — 2026-12-07
 
 - Extend Pi support through **1.8.0** with independently selectable Pi16, Pi17 and Pi18 profiles. Default protocol features move from Pi14/Pi15 to Pi17/Pi18; Pi13 through Pi16 are opt-in. Keep the 1.3.0 minimum, old fixed ranges (including the former 1.5.2 cap) and exact locks.
