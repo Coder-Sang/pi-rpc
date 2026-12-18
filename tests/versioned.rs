@@ -300,6 +300,26 @@ profile_cases!(pi15, v1_5, Pi15, "1.5.0", "1.5.2", "1.4.0");
 #[path = "versioned/process.rs"]
 mod process;
 
+#[cfg(feature = "bolt_message_id")]
+#[tokio::test]
+async fn identified_profile_rejects_unreviewed_bases_before_transport_io() {
+    for version in ["1.3.0", "1.4.0", "1.5.1"] {
+        let polls = Arc::new(AtomicUsize::new(0));
+        let drops = Arc::new(AtomicUsize::new(0));
+        let transport = Transport::new(
+            ObservedReader(polls.clone(), drops.clone()),
+            tokio::io::sink(),
+            version,
+        )
+        .unwrap();
+        let result =
+            pi_rpc::PiConnection::<pi_rpc::BoltMessageIdV1>::connect(transport, Config::default());
+        assert_eq!(result.err(), Some(Error::Version), "{version}");
+        assert_eq!(polls.load(Ordering::SeqCst), 0);
+        assert_eq!(drops.load(Ordering::SeqCst), 1);
+    }
+}
+
 #[cfg(feature = "pi_1_5")]
 #[tokio::test]
 async fn pi15_cache_usage_after_settlement_keeps_the_session_stream_open() {

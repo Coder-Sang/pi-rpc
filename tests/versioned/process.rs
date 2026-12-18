@@ -149,6 +149,15 @@ ready_event!(v1_8);
 ready_event!(v1_9);
 #[cfg(feature = "pi_1_10")]
 ready_event!(v1_10);
+#[cfg(feature = "bolt_message_id")]
+impl ReadyEvent for pi_rpc::protocol::bolt_message_id_v1::Event {
+    fn pid(self) -> u32 {
+        let Self::Pi(event) = self else {
+            panic!("expected fake ready event")
+        };
+        event.pid()
+    }
+}
 
 #[cfg(any(
     feature = "pi_1_3",
@@ -653,6 +662,15 @@ process_cases!(pi13, Pi13, "1.3.0", "1.3.10", "1.4.0", ">=1.1.0, <=1.3.0");
 process_cases!(pi14, Pi14, "1.4.0", "1.4.10", "1.5.0", ">=1.1.0, <=1.4.0");
 #[cfg(feature = "pi_1_5")]
 process_cases!(pi15, Pi15, "1.5.0", "1.5.2", "1.4.0", ">=1.3.0, <=1.5.0");
+#[cfg(feature = "bolt_message_id")]
+process_cases!(
+    identified_bolt,
+    BoltMessageIdV1,
+    "1.5.0",
+    "1.5.2",
+    "1.4.0",
+    ">=1.3.0, <=1.5.0"
+);
 
 #[cfg(any(feature = "pi_1_3", feature = "pi_1_4"))]
 #[tokio::test]
@@ -775,6 +793,109 @@ async fn pi15_patch_exact_locks_apply_to_declared_plain_and_decorated_startup() 
                 }
                 markers(&path, probed, expected == actual);
             }
+        }
+    }
+}
+
+#[cfg(feature = "bolt_message_id")]
+#[tokio::test]
+async fn identified_profile_rejects_unreviewed_patch_bases_before_rpc_startup() {
+    for actual in [
+        "1.5.1", "1.5.3", "1.7.0", "1.8.0", "1.8.1", "1.9.0", "1.10.0", "1.10.1",
+    ] {
+        for expected in [pi_rpc::PI_VERSION_REQUIREMENT, actual] {
+            for mode in ["declared", "plain", "decorated"] {
+                let probed = mode != "declared";
+                let output = if mode == "decorated" {
+                    format!("{actual} (Pi-Bolt 9.10.11, linux-x64, JIT off)")
+                } else {
+                    actual.into()
+                };
+                let (_root, mut options) = prepare(&output, !probed, "normal");
+                let path = options.executable.clone();
+                options.expected_version = expected.into();
+                let result = if probed {
+                    PiProcess::<pi_rpc::BoltMessageIdV1>::spawn(options).await
+                } else {
+                    PiProcess::<pi_rpc::BoltMessageIdV1>::spawn_with_version(options, actual).await
+                };
+                assert_eq!(
+                    result.err(),
+                    Some(Error::Version),
+                    "{actual}, {expected}, {mode}"
+                );
+                // Only an exact expectation outside the global supported range
+                // rejects before probing. The opt-in fork profile is checked
+                // on the actual version before RPC startup.
+                markers(&path, probed && expected != "1.10.1", false);
+            }
+        }
+    }
+}
+
+#[cfg(feature = "bolt_message_id")]
+#[tokio::test]
+async fn identified_pi152_startup_preserves_exact_caps_and_drains_shutdown_echo() {
+    use pi_rpc::protocol::{PromptDisposition, bolt_message_id_v1::MessageId};
+    for expected in [
+        pi_rpc::PI_VERSION_REQUIREMENT,
+        "1.5.2",
+        "1.5.0",
+        ">=1.3.0, <=1.5.0",
+    ] {
+        for mode in ["declared", "plain", "decorated"] {
+            let probed = mode != "declared";
+            let output = if mode == "decorated" {
+                "1.5.2 (Pi-Bolt 1.2.1, linux-x64, JIT off)"
+            } else {
+                "1.5.2"
+            };
+            let (_root, mut options) = prepare(output, !probed, "identified-shutdown");
+            let path = options.executable.clone();
+            options.expected_version = expected.into();
+            let result = if probed {
+                PiProcess::<pi_rpc::BoltMessageIdV1>::spawn(options).await
+            } else {
+                PiProcess::<pi_rpc::BoltMessageIdV1>::spawn_with_version(options, "1.5.2").await
+            };
+            let admitted =
+                matches!(expected, "1.5.2") || expected == pi_rpc::PI_VERSION_REQUIREMENT;
+            if admitted {
+                let (client, mut events, mut process) = result.unwrap();
+                ready(&mut events, &path).await;
+                assert_eq!(client.info().version(), "1.5.2");
+                assert_eq!(
+                    client.info().source(),
+                    if probed {
+                        VersionSource::Probed
+                    } else {
+                        VersionSource::Declared
+                    }
+                );
+                let accepted = client
+                    .prompt_with_message_id(
+                        "/synthetic-shutdown",
+                        None,
+                        None,
+                        MessageId::new("input-1.5.2").unwrap(),
+                    )
+                    .await
+                    .unwrap();
+                assert_eq!(accepted.disposition, PromptDisposition::Handled);
+                assert_eq!(accepted.message_id.as_str(), "input-1.5.2");
+                let terminal =
+                    tokio::time::timeout(Duration::from_secs(3), process.wait_terminal())
+                        .await
+                        .unwrap();
+                assert_eq!(terminal, Error::ProcessExit(Some(0)));
+                assert_eq!(events.recv().await, Some(Err(terminal.clone())));
+                assert_eq!(events.recv().await, None);
+                assert_eq!(client.abort().await, Err(terminal.clone()));
+                assert_eq!(process.close().await, terminal);
+            } else {
+                assert_eq!(result.err(), Some(Error::Version), "{expected}, {mode}");
+            }
+            markers(&path, probed, admitted);
         }
     }
 }

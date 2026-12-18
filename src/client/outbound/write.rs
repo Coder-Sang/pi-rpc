@@ -65,6 +65,7 @@ impl<'a> RecordWriter<'a> {
                     match part {
                         Part::Literal(bytes) => self.append(bytes).await?,
                         Part::Text(text) => self.text(&text).await?,
+                        Part::SharedText(text) => self.text(&text).await?,
                         Part::File(file) => {
                             self.file(
                                 file,

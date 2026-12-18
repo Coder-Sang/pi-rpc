@@ -15,6 +15,14 @@ A bounded, asynchronous Tokio JSONL client with versioned protocol types for Pi.
 
 Version **0.5.0** adds Pi 1.9 and 1.10 support. See the [0.5 migration notes](https://github.com/Coder-Sang/pi-rpc/blob/v0.5.0/docs/migration-0.5.md). Version **0.4.1** adds incremental native session JSONL writing without changing the format. Version **0.4.0** introduced the typed streaming RPC input API. See the [migration guide](https://github.com/Coder-Sang/pi-rpc/blob/v0.5.0/docs/migration-0.4.md) and [changelog](https://github.com/Coder-Sang/pi-rpc/blob/v0.5.0/CHANGELOG.md). The badges describe registry packages, hosted API documentation and CI on main.
 
+## Git-only Pi-Bolt variant
+
+`0.5.0-bolt.1` is based on the published 0.5.0. It adds the opt-in
+`bolt_message_id` feature for reviewed Pi-Bolt fork bases 1.5.0 and 1.5.2.
+This fork variant is not published to crates.io. Defaults remain `subprocess`,
+`pi_1_7`, `pi_1_8`, `pi_1_9`, and `pi_1_10`. See the [Message ID guide](docs/bolt-message-id.md)
+for a local path dependency and the submission API.
+
 ## Installation and features
 
 Use Rust **1.88+** and install a supported Pi release separately. Add the registry package to your project's manifest:

@@ -1,5 +1,9 @@
 # Public release checklist
 
+> The `0.5.0-bolt.1` branch is Git-only and has `publish = false`.
+> Do not follow the registry release steps below for this variant. Run
+> `bash scripts/verify-bolt.sh` instead; the steps below describe official releases.
+
 This maintainer procedure applies to the **0.5.0** candidate in this checkout. Publication observations are recorded only after registry confirmation, separately from the immutable source being uploaded. See [verification](verification.md) for candidate evidence and historical acceptance, and [provenance](provenance.md) for source and license scope. A completed historical checklist does not authorize or validate another upload.
 
 ## Version and release policy
