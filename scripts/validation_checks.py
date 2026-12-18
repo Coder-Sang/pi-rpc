@@ -37,9 +37,9 @@ REQUIRED_FILES = {
     "tests/support/fake_process.rs", "tests/support/protocol_fixtures.rs",
 }
 PROTOCOL_FEATURES = {
-    "default": ["subprocess", "pi_1_7", "pi_1_8"],
+    "default": ["subprocess", "pi_1_7", "pi_1_8", "pi_1_9", "pi_1_10"],
     "subprocess": ["tokio/process"], "session_file": [],
-    "pi_1_3": [], "pi_1_4": [], "pi_1_5": [], "pi_1_6": [], "pi_1_7": [], "pi_1_8": [],
+    "pi_1_3": [], "pi_1_4": [], "pi_1_5": [], "pi_1_6": [], "pi_1_7": [], "pi_1_8": [], "pi_1_9": [], "pi_1_10": [],
 }
 PACKAGE_METADATA = {
     "name": "pi-rpc", "license": "Apache-2.0", "publish": ["crates-io"],

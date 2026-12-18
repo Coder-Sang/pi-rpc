@@ -1,4 +1,4 @@
-//! Async, bounded Pi 1.3.0–1.8.0 RPC with statically versioned events.
+//! Async, bounded Pi 1.3.0–1.10.0 RPC with statically versioned events.
 //!
 //! See the [README](https://github.com/Coder-Sang/pi-rpc/blob/v0.3.2/README.md)
 //! for the default-feature local-process example. It is included below when
@@ -34,17 +34,21 @@ pub use protocol::Pi16;
 pub use protocol::Pi17;
 #[cfg(feature = "pi_1_8")]
 pub use protocol::Pi18;
+#[cfg(feature = "pi_1_9")]
+pub use protocol::Pi19;
+#[cfg(feature = "pi_1_10")]
+pub use protocol::Pi110;
 pub use protocol::PiProtocol;
 #[cfg(feature = "subprocess")]
 pub use subprocess::{AutoProcess, PiProcess, ProcessOptions};
 pub use transport::{ConnectionInfo, Transport, VersionSource};
 
 /// Latest reviewed Pi release; not the entire supported version range.
-pub const PI_VERSION: &str = "1.8.0";
+pub const PI_VERSION: &str = "1.10.0";
 /// Inclusive supported range of canonical three-component Pi releases.
-pub const PI_VERSION_REQUIREMENT: &str = ">=1.3.0, <=1.8.0";
+pub const PI_VERSION_REQUIREMENT: &str = ">=1.3.0, <=1.10.0";
 /// Upstream commit of the latest reviewed release, [`PI_VERSION`].
-pub const SOURCE_COMMIT: &str = "867444aa64f64a5dd69efe74a620530fa5fd37ea";
+pub const SOURCE_COMMIT: &str = "23b38e60d3506a7fefc2b31db65e680f4d7a8350";
 
 /// The connection owner observes the terminal cause. A waiting command may instead
 /// receive its own delivery status with that cause.

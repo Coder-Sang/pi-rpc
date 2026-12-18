@@ -1,4 +1,5 @@
 //! Opt-in paid model acceptance. Pi owns existing provider configuration/auth.
+const PI18_VERSION: &str = "1.8.0";
 type PiClient = pi_rpc::PiClient<pi_rpc::Pi18>;
 type PiProcess = pi_rpc::PiProcess<pi_rpc::Pi18>;
 use pi_rpc::protocol::v1_8::{AssistantEvent, Event, KnownEvent};
@@ -122,7 +123,7 @@ async fn run(mut args: impl Iterator<Item = std::ffi::OsString>) -> pi_rpc::Resu
     let expected_version = args
         .next()
         .map(|value| value.into_string().expect("Pi version must be UTF-8"))
-        .unwrap_or_else(|| pi_rpc::PI_VERSION.into());
+        .unwrap_or_else(|| PI18_VERSION.into());
     assert!(args.next().is_none(), "unexpected arguments");
     // Acceptance identifies one release, including when the SDK admits a range.
     pi_rpc::Transport::new(tokio::io::empty(), tokio::io::sink(), &expected_version)?;
@@ -248,7 +249,7 @@ mod tests {
             ">=1.3.0, <=1.5.0",
             ">=1.3.0, <=1.5.2",
             "1.0.9",
-            "1.8.1",
+            "1.10.1",
             "1.01.0",
             "1.3.0 ",
             "v1.3.0",
@@ -267,7 +268,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn default_version_is_the_latest_reviewed_exact_release() {
+    async fn default_version_is_the_exact_pi18_release() {
         let fixture = Fixture::new();
         for actual in VERSIONS {
             for with_provider in [false, true] {
@@ -282,7 +283,7 @@ mod tests {
                 let result = tokio::time::timeout(Duration::from_secs(10), run(args.into_iter()))
                     .await
                     .expect("acceptance entrypoint stalled");
-                probe.assert_outcome(result, pi_rpc::PI_VERSION, true);
+                probe.assert_outcome(result, PI18_VERSION, true);
             }
         }
     }

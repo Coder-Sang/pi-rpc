@@ -7,15 +7,15 @@ fn same_type<T>(_: Option<T>, _: Option<T>) {}
 
 #[test]
 fn protocol_range_and_latest_reviewed_release_remain_public() {
-    assert_eq!(pi_rpc::PI_VERSION, "1.8.0");
+    assert_eq!(pi_rpc::PI_VERSION, "1.10.0");
     assert_eq!(
         pi_rpc::SOURCE_COMMIT,
-        "867444aa64f64a5dd69efe74a620530fa5fd37ea"
+        "23b38e60d3506a7fefc2b31db65e680f4d7a8350"
     );
-    assert_eq!(pi_rpc::PI_VERSION_REQUIREMENT, ">=1.3.0, <=1.8.0");
+    assert_eq!(pi_rpc::PI_VERSION_REQUIREMENT, ">=1.3.0, <=1.10.0");
     for version in [
         "1.3.0", "1.3.1", "1.3.10", "1.4.0", "1.4.1", "1.4.10", "1.5.0", "1.5.1", "1.5.2", "1.6.0",
-        "1.6.1", "1.7.0", "1.8.0",
+        "1.6.1", "1.7.0", "1.8.0", "1.9.0", "1.9.1", "1.10.0",
     ] {
         let transport =
             pi_rpc::Transport::new(tokio::io::empty(), tokio::io::sink(), version).unwrap();
@@ -26,9 +26,8 @@ fn protocol_range_and_latest_reviewed_release_remain_public() {
         "0.99.2",
         "1.1.0",
         "1.2.10",
-        "1.8.1",
-        "1.9.0",
-        "1.10.0",
+        "1.10.1",
+        "1.11.0",
         "v1.3.0",
         "1.3.0 ",
         "",
@@ -138,7 +137,9 @@ fn shared_protocol_paths_and_wire_traits_remain_available() {
     feature = "pi_1_5",
     feature = "pi_1_6",
     feature = "pi_1_7",
-    feature = "pi_1_8"
+    feature = "pi_1_8",
+    feature = "pi_1_9",
+    feature = "pi_1_10"
 ))]
 fn profile_paths<P: pi_rpc::PiProtocol + pi_rpc::protocol::PiProtocol>() {
     fn send<T: Send>() {}
@@ -219,7 +220,9 @@ fn profile_paths<P: pi_rpc::PiProtocol + pi_rpc::protocol::PiProtocol>() {
     feature = "pi_1_5",
     feature = "pi_1_6",
     feature = "pi_1_7",
-    feature = "pi_1_8"
+    feature = "pi_1_8",
+    feature = "pi_1_9",
+    feature = "pi_1_10"
 ))]
 macro_rules! profile_test {
     ($test:ident, $module:ident, $profile:ident) => {
@@ -275,6 +278,10 @@ profile_test!(pi16_public_paths, v1_6, Pi16);
 profile_test!(pi17_public_paths, v1_7, Pi17);
 #[cfg(feature = "pi_1_8")]
 profile_test!(pi18_public_paths, v1_8, Pi18);
+#[cfg(feature = "pi_1_9")]
+profile_test!(pi19_public_paths, v1_9, Pi19);
+#[cfg(feature = "pi_1_10")]
+profile_test!(pi110_public_paths, v1_10, Pi110);
 
 #[test]
 fn ui_timeouts_keep_the_u64_public_fields() {

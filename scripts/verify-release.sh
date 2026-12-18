@@ -24,7 +24,7 @@ fi
 host=$(rustc -vV | awk '/^host: / { print $2 }')
 test -n "$host"
 cargo build --locked --no-default-features \
-  --features subprocess,pi_1_3,pi_1_4,pi_1_5,pi_1_6,pi_1_7,pi_1_8 \
+  --features subprocess,pi_1_3,pi_1_4,pi_1_5,pi_1_6,pi_1_7,pi_1_8,pi_1_9,pi_1_10 \
   --example release_smoke --target "$host" --target-dir "$PWD/target"
 runner="$PWD/target/$host/debug/examples/release_smoke"
 # Host-provided scratch directory avoids writing in the project or real HOME.

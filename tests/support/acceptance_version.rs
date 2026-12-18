@@ -6,7 +6,9 @@ pub(super) const VERSIONS: [&str;
         + 3 * cfg!(feature = "pi_1_5") as usize
         + 2 * cfg!(feature = "pi_1_6") as usize
         + cfg!(feature = "pi_1_7") as usize
-        + cfg!(feature = "pi_1_8") as usize] = [
+        + cfg!(feature = "pi_1_8") as usize
+        + 2 * cfg!(feature = "pi_1_9") as usize
+        + cfg!(feature = "pi_1_10") as usize] = [
     #[cfg(feature = "pi_1_3")]
     "1.3.0",
     #[cfg(feature = "pi_1_3")]
@@ -33,6 +35,12 @@ pub(super) const VERSIONS: [&str;
     "1.7.0",
     #[cfg(feature = "pi_1_8")]
     "1.8.0",
+    #[cfg(feature = "pi_1_9")]
+    "1.9.0",
+    #[cfg(feature = "pi_1_9")]
+    "1.9.1",
+    #[cfg(feature = "pi_1_10")]
+    "1.10.0",
 ];
 
 pub(super) struct Fixture {

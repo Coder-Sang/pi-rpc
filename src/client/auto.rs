@@ -6,7 +6,9 @@ use super::Config;
     feature = "pi_1_5",
     feature = "pi_1_6",
     feature = "pi_1_7",
-    feature = "pi_1_8"
+    feature = "pi_1_8",
+    feature = "pi_1_9",
+    feature = "pi_1_10"
 ))]
 use super::{PiClient, PiConnection, PiEvents};
 use crate::{ConnectionInfo, Error, Result, Transport, version};
@@ -50,6 +52,18 @@ pub enum AutoConnection {
         events: PiEvents<crate::Pi18>,
         connection: PiConnection<crate::Pi18>,
     },
+    #[cfg(feature = "pi_1_9")]
+    V1_9 {
+        client: PiClient<crate::Pi19>,
+        events: PiEvents<crate::Pi19>,
+        connection: PiConnection<crate::Pi19>,
+    },
+    #[cfg(feature = "pi_1_10")]
+    V1_10 {
+        client: PiClient<crate::Pi110>,
+        events: PiEvents<crate::Pi110>,
+        connection: PiConnection<crate::Pi110>,
+    },
 }
 
 /// Selects an enabled protocol from Transport's concrete declared version.
@@ -63,7 +77,9 @@ pub fn connect_auto(transport: Transport, config: Config) -> Result<AutoConnecti
         feature = "pi_1_5",
         feature = "pi_1_6",
         feature = "pi_1_7",
-        feature = "pi_1_8"
+        feature = "pi_1_8",
+        feature = "pi_1_9",
+        feature = "pi_1_10"
     ))]
     macro_rules! connect {
         ($profile:ty, $variant:ident) => {{
@@ -89,6 +105,10 @@ pub fn connect_auto(transport: Transport, config: Config) -> Result<AutoConnecti
         Some(7) => connect!(crate::Pi17, V1_7),
         #[cfg(feature = "pi_1_8")]
         Some(8) => connect!(crate::Pi18, V1_8),
+        #[cfg(feature = "pi_1_9")]
+        Some(9) => connect!(crate::Pi19, V1_9),
+        #[cfg(feature = "pi_1_10")]
+        Some(10) => connect!(crate::Pi110, V1_10),
         _ => unreachable!("enabled protocol checked before dispatch"),
     }
 }
@@ -108,6 +128,10 @@ impl AutoConnection {
             Self::V1_7 { ref connection, .. } => connection.info(),
             #[cfg(feature = "pi_1_8")]
             Self::V1_8 { ref connection, .. } => connection.info(),
+            #[cfg(feature = "pi_1_9")]
+            Self::V1_9 { ref connection, .. } => connection.info(),
+            #[cfg(feature = "pi_1_10")]
+            Self::V1_10 { ref connection, .. } => connection.info(),
         }
     }
     pub fn terminal_reason(&self) -> Option<Error> {
@@ -124,6 +148,10 @@ impl AutoConnection {
             Self::V1_7 { ref connection, .. } => connection.terminal_reason(),
             #[cfg(feature = "pi_1_8")]
             Self::V1_8 { ref connection, .. } => connection.terminal_reason(),
+            #[cfg(feature = "pi_1_9")]
+            Self::V1_9 { ref connection, .. } => connection.terminal_reason(),
+            #[cfg(feature = "pi_1_10")]
+            Self::V1_10 { ref connection, .. } => connection.terminal_reason(),
         }
     }
     pub async fn wait_terminal(&mut self) -> Error {
@@ -152,6 +180,14 @@ impl AutoConnection {
             Self::V1_8 {
                 ref mut connection, ..
             } => connection.wait_terminal().await,
+            #[cfg(feature = "pi_1_9")]
+            Self::V1_9 {
+                ref mut connection, ..
+            } => connection.wait_terminal().await,
+            #[cfg(feature = "pi_1_10")]
+            Self::V1_10 {
+                ref mut connection, ..
+            } => connection.wait_terminal().await,
         }
     }
     pub async fn close(&mut self) -> Error {
@@ -178,6 +214,14 @@ impl AutoConnection {
             } => connection.close().await,
             #[cfg(feature = "pi_1_8")]
             Self::V1_8 {
+                ref mut connection, ..
+            } => connection.close().await,
+            #[cfg(feature = "pi_1_9")]
+            Self::V1_9 {
+                ref mut connection, ..
+            } => connection.close().await,
+            #[cfg(feature = "pi_1_10")]
+            Self::V1_10 {
                 ref mut connection, ..
             } => connection.close().await,
         }

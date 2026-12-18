@@ -5,7 +5,9 @@
     feature = "pi_1_5",
     feature = "pi_1_6",
     feature = "pi_1_7",
-    feature = "pi_1_8"
+    feature = "pi_1_8",
+    feature = "pi_1_9",
+    feature = "pi_1_10"
 ))]
 use pi_rpc::{AutoConnection, VersionSource};
 use pi_rpc::{Config, Error, Transport, client::connect_auto};
@@ -49,6 +51,9 @@ async fn auto_selection_obeys_each_compiled_protocol_without_fallback() {
         ("1.6.1", "pi_1_6", cfg!(feature = "pi_1_6")),
         ("1.7.0", "pi_1_7", cfg!(feature = "pi_1_7")),
         ("1.8.0", "pi_1_8", cfg!(feature = "pi_1_8")),
+        ("1.9.0", "pi_1_9", cfg!(feature = "pi_1_9")),
+        ("1.9.1", "pi_1_9", cfg!(feature = "pi_1_9")),
+        ("1.10.0", "pi_1_10", cfg!(feature = "pi_1_10")),
     ] {
         let polls = Arc::new(AtomicUsize::new(0));
         let drops = Arc::new(AtomicUsize::new(0));
@@ -66,7 +71,9 @@ async fn auto_selection_obeys_each_compiled_protocol_without_fallback() {
                 feature = "pi_1_5",
                 feature = "pi_1_6",
                 feature = "pi_1_7",
-                feature = "pi_1_8"
+                feature = "pi_1_8",
+                feature = "pi_1_9",
+                feature = "pi_1_10"
             ))]
             {
                 let owner = result.unwrap_or_else(|error| panic!("{version}: {error}"));
@@ -133,6 +140,26 @@ async fn auto_selection_obeys_each_compiled_protocol_without_fallback() {
                         assert_eq!(client.info(), events.info());
                         assert_eq!(client.info(), connection.info());
                     }
+                    #[cfg(feature = "pi_1_9")]
+                    AutoConnection::V1_9 {
+                        client,
+                        events,
+                        connection,
+                    } => {
+                        assert_eq!(feature, "pi_1_9");
+                        assert_eq!(client.info(), events.info());
+                        assert_eq!(client.info(), connection.info());
+                    }
+                    #[cfg(feature = "pi_1_10")]
+                    AutoConnection::V1_10 {
+                        client,
+                        events,
+                        connection,
+                    } => {
+                        assert_eq!(feature, "pi_1_10");
+                        assert_eq!(client.info(), events.info());
+                        assert_eq!(client.info(), connection.info());
+                    }
                     _ => panic!("unexpected protocol variant"),
                 }
                 drop(owner);
@@ -143,7 +170,9 @@ async fn auto_selection_obeys_each_compiled_protocol_without_fallback() {
                 feature = "pi_1_5",
                 feature = "pi_1_6",
                 feature = "pi_1_7",
-                feature = "pi_1_8"
+                feature = "pi_1_8",
+                feature = "pi_1_9",
+                feature = "pi_1_10"
             )))]
             panic!("an enabled profile was reported in a no-protocol build");
         } else {
@@ -153,7 +182,9 @@ async fn auto_selection_obeys_each_compiled_protocol_without_fallback() {
                 feature = "pi_1_5",
                 feature = "pi_1_6",
                 feature = "pi_1_7",
-                feature = "pi_1_8"
+                feature = "pi_1_8",
+                feature = "pi_1_9",
+                feature = "pi_1_10"
             )) {
                 Error::VersionNotEnabled {
                     version: version.into(),

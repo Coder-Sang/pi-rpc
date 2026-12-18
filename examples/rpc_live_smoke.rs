@@ -1,4 +1,5 @@
 //! Opt-in paid acceptance of live queue/tool/abort/compaction/session workflows.
+const PI18_VERSION: &str = "1.8.0";
 type PiClient = pi_rpc::PiClient<pi_rpc::Pi18>;
 type PiProcess = pi_rpc::PiProcess<pi_rpc::Pi18>;
 use pi_rpc::protocol::v1_8::{Event, KnownEvent};
@@ -282,7 +283,7 @@ async fn main() -> pi_rpc::Result<()> {
     .unwrap();
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/rpc_live_tool.ts");
     let (client, mut events, mut process) = PiProcess::spawn(ProcessOptions {
-        expected_version: pi_rpc::PI_VERSION.into(),
+        expected_version: PI18_VERSION.into(),
         executable,
         cwd: Some(cwd.clone()),
         args: vec![
@@ -364,7 +365,7 @@ mod tests {
             let (local, remote) = tokio::io::duplex(65536);
             let (read, write) = tokio::io::split(local);
             let (client, _events, mut owner) = PiConnection::connect(
-                Transport::new(read, write, pi_rpc::PI_VERSION).unwrap(),
+                Transport::new(read, write, PI18_VERSION).unwrap(),
                 Config::default(),
             )
             .unwrap();

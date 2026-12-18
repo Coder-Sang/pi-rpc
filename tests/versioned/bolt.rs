@@ -71,6 +71,13 @@ async fn auto_bolt_probe_selects_the_base_pi_protocol() {
             cfg!(feature = "pi_1_5"),
             "pi_1_5",
         ),
+        (
+            "1.10.0",
+            "linux-x64-baseline",
+            "off",
+            cfg!(feature = "pi_1_10"),
+            "pi_1_10",
+        ),
     ] {
         for expected in [pi_rpc::PI_VERSION_REQUIREMENT, version] {
             let decorated = format!(" \t{version} (Pi-Bolt 1.1.1, {target}, JIT {jit})\r\n ");
@@ -103,8 +110,8 @@ async fn auto_bolt_probe_selects_the_base_pi_protocol() {
 async fn auto_bolt_probe_rejects_malformed_output_and_outside_versions() {
     for decorated in [
         output("1.2.999"),
-        output("1.8.1"),
-        output("1.10.0"),
+        output("1.10.1"),
+        output("1.11.0"),
         output("01.5.0"),
         output("1.5.0-rc.1"),
         output("1.5.0+build"),

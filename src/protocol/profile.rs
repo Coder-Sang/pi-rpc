@@ -49,7 +49,9 @@ pub(crate) trait Sealed {
     feature = "pi_1_5",
     feature = "pi_1_6",
     feature = "pi_1_7",
-    feature = "pi_1_8"
+    feature = "pi_1_8",
+    feature = "pi_1_9",
+    feature = "pi_1_10"
 ))]
 macro_rules! protocol_version {
     ($module:ident, $profile:ident, $minor:literal) => {
@@ -134,6 +136,8 @@ macro_rules! protocol_version {
     feature = "pi_1_5",
     feature = "pi_1_6",
     feature = "pi_1_7",
-    feature = "pi_1_8"
+    feature = "pi_1_8",
+    feature = "pi_1_9",
+    feature = "pi_1_10"
 ))]
 pub(super) use protocol_version;

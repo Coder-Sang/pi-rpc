@@ -12,7 +12,9 @@ pub type Extra = Map<String, Value>;
     feature = "pi_1_5",
     feature = "pi_1_6",
     feature = "pi_1_7",
-    feature = "pi_1_8"
+    feature = "pi_1_8",
+    feature = "pi_1_9",
+    feature = "pi_1_10"
 ))]
 fn optional_number<'de, D>(d: D) -> std::result::Result<Option<f64>, D::Error>
 where
@@ -59,6 +61,10 @@ profile::protocol_version!(v1_6, Pi16, 6);
 profile::protocol_version!(v1_7, Pi17, 7);
 #[cfg(feature = "pi_1_8")]
 profile::protocol_version!(v1_8, Pi18, 8);
+#[cfg(feature = "pi_1_9")]
+profile::protocol_version!(v1_9, Pi19, 9);
+#[cfg(feature = "pi_1_10")]
+profile::protocol_version!(v1_10, Pi110, 10);
 pub use message::{ContentBlock, Cost, ImageContent, ImageType, Message, MessageContent, Usage};
 pub use response::{
     BashResult, Commands, CompactionResult, Disposition, ExportPath, ForkMessage, ForkMessages,

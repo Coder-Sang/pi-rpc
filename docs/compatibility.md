@@ -1,12 +1,26 @@
 # Source coverage and compatibility
 
+**pi-rpc 0.5.0** covers **Pi 1.3.0–1.10.0** with Rust **1.88**, with Pi17/Pi18/Pi19/Pi110 enabled by default.
+
 **pi-rpc 0.4.1** covers **Pi 1.3.0–1.8.0** with Rust **1.88**. Defaults compile Pi 1.7 and 1.8 with local subprocess support; Pi 1.3–1.6 are separately selectable. The latest reviewed upstream release for 0.4 is [Pi 1.8.0](https://github.com/earendil-works/pi/releases/tag/v1.8.0).
 
 Published **pi-rpc 0.3.2** covers **Pi 1.3.0–1.5.2**. Its reviewed baseline is [Pi 1.5.2](https://github.com/earendil-works/pi/releases/tag/v1.5.2), commit [`b4afdddf44e059c67ccf5097e5317d913521b470`](https://github.com/earendil-works/pi/tree/b4afdddf44e059c67ccf5097e5317d913521b470). Published 0.3.0/0.3.1 retain their Pi 1.3.0–1.5.0 range. Published 0.2.2 retains Pi 1.1.0–1.4.0 and its previous API; published 0.2.1/0.2.0 and 0.1.0 retain their historical contracts. No upstream executable or source is vendored. Project code remains [Apache-2.0](../LICENSE), with [retained Pi MIT notices](../THIRD_PARTY_NOTICES.md).
 
+## Pi 1.9.0–1.10.0 source review
+
+The checkout adds independently selectable Pi19 and Pi110 profiles with distinct nominal event types. Defaults retain Pi17/Pi18 and add both profiles. The inclusive global bound is 1.10.0; an explicit previous range ending in 1.8.0 retains its former bound.
+
+| Pi | Verified upstream source |
+| --- | --- |
+| 1.9.0 | [1a6ac0b](https://github.com/earendil-works/pi/tree/1a6ac0bd5f435e21e35f1f9314ac24765664820d) |
+| 1.9.1 | [85d8aa1](https://github.com/earendil-works/pi/tree/85d8aa1104042064da11f68c1f77cbd931dbb769) |
+| 1.10.0 | [23b38e6](https://github.com/earendil-works/pi/tree/23b38e60d3506a7fefc2b31db65e680f4d7a8350) |
+
+At these tags and 1.8.0, the RPC command/response declarations, RPC dispatcher, JSON event projection, AgentEvent declarations, session manager and native-v3 format docs have identical Git blobs. AgentSession changes to system-prompt model identity and extension tool metadata do not add RPC events. Pi 1.9 adds optional model ranking and label metadata and Google Interactions API/provider labels; these remain open model and message JSON in this SDK. No Bolt-specific event tracking is added.
+
 ## Pi 1.6.0–1.8.0 source review
 
-The unreleased 0.4 series adds independently selectable Pi16, Pi17 and Pi18 profiles. The exact upstream source commits are:
+The 0.4 series adds independently selectable Pi16, Pi17 and Pi18 profiles. The exact upstream source commits are:
 
 | Pi | Commit |
 | --- | --- |

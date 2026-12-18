@@ -1,4 +1,5 @@
 //! Session operations on a scratch-only Pi session, optionally paid --compact.
+const PI18_VERSION: &str = "1.8.0";
 type PiProcess = pi_rpc::PiProcess<pi_rpc::Pi18>;
 use pi_rpc::protocol::v1_8::{Event, KnownEvent};
 use pi_rpc::{Error, ProcessOptions, protocol::*};
@@ -26,7 +27,7 @@ async fn main() -> pi_rpc::Result<()> {
     let cwd = root.join("session-work");
     std::fs::create_dir_all(&cwd).unwrap();
     let (client, mut events, mut process) = PiProcess::spawn(ProcessOptions {
-        expected_version: pi_rpc::PI_VERSION.into(),
+        expected_version: PI18_VERSION.into(),
         executable,
         cwd: Some(cwd),
         args: vec![

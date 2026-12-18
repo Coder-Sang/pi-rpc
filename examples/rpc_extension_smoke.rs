@@ -1,5 +1,6 @@
 //! Real Pi extension UI acceptance, with no model inference for UI commands.
 //! Run with PI_CODING_AGENT_DIR and PI_CODING_AGENT_SESSION_DIR inside isolated cwd.
+const PI18_VERSION: &str = "1.8.0";
 type PiClient = pi_rpc::PiClient<pi_rpc::Pi18>;
 type PiEvents = pi_rpc::PiEvents<pi_rpc::Pi18>;
 type PiProcess = pi_rpc::PiProcess<pi_rpc::Pi18>;
@@ -511,7 +512,7 @@ async fn main() -> pi_rpc::Result<()> {
     }
     for policy in [Some(UiPolicy::Manual), Some(UiPolicy::Cancel), None] {
         let mut options = ProcessOptions {
-            expected_version: pi_rpc::PI_VERSION.into(),
+            expected_version: PI18_VERSION.into(),
             executable: executable.clone(),
             cwd: Some(cwd.clone()),
             args: [
@@ -549,7 +550,7 @@ async fn main() -> pi_rpc::Result<()> {
     }
     println!(
         "Pi {} real extension UI and synthetic retry acceptance: no paid request; clean exits PASS",
-        pi_rpc::PI_VERSION
+        PI18_VERSION
     );
     Ok(())
 }

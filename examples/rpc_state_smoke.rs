@@ -4,6 +4,7 @@
 //! Prepare opaque private auth/models copies in root/agent if needed. Bash-only
 //! persistence was observed with Pi 1.2.0; export/clone/switch are native boundaries.
 //! Pi itself owns configuration/authentication. This example never reads either.
+const PI18_VERSION: &str = "1.8.0";
 type PiClient = pi_rpc::PiClient<pi_rpc::Pi18>;
 type PiProcess = pi_rpc::PiProcess<pi_rpc::Pi18>;
 use pi_rpc::protocol::v1_8::{Event, KnownEvent};
@@ -119,7 +120,7 @@ async fn exercise(
         client.set_auto_retry(enabled).await?;
         pass(&format!(
             "set_auto_retry (ack only: Pi {} get_state omits autoRetryEnabled)",
-            pi_rpc::PI_VERSION
+            PI18_VERSION
         ));
     }
     client.abort_retry().await?;
@@ -246,7 +247,7 @@ async fn exercise(
     } else {
         println!(
             "BOUNDARY persistence/switch_session: Pi {} only flushes user/assistant conversations; bash-only history remains in memory. No prompt sent.",
-            pi_rpc::PI_VERSION
+            PI18_VERSION
         );
     }
     println!("SKIP fork: no user entry can be created without prompt/model turn.");
@@ -295,7 +296,7 @@ async fn main() -> SmokeResult<()> {
     .collect();
     cli.push(root.join("sessions").into_os_string());
     let (client, mut events, mut process) = PiProcess::spawn(ProcessOptions {
-        expected_version: pi_rpc::PI_VERSION.into(),
+        expected_version: PI18_VERSION.into(),
         executable,
         args: cli,
         cwd: Some(root.join("work")),

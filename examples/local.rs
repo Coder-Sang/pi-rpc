@@ -5,7 +5,9 @@ use pi_rpc::ProcessOptions;
     feature = "pi_1_5",
     feature = "pi_1_6",
     feature = "pi_1_7",
-    feature = "pi_1_8"
+    feature = "pi_1_8",
+    feature = "pi_1_9",
+    feature = "pi_1_10"
 ))]
 use pi_rpc::{AutoProcess, PiClient, PiEvents, PiProcess, PiProtocol};
 #[tokio::main(flavor = "current_thread")]
@@ -56,6 +58,18 @@ async fn main() -> pi_rpc::Result<()> {
             events,
             process,
         } => run(client, events, process).await,
+        #[cfg(feature = "pi_1_9")]
+        AutoProcess::V1_9 {
+            client,
+            events,
+            process,
+        } => run(client, events, process).await,
+        #[cfg(feature = "pi_1_10")]
+        AutoProcess::V1_10 {
+            client,
+            events,
+            process,
+        } => run(client, events, process).await,
         _ => Err(pi_rpc::Error::Version),
     }
 }
@@ -65,7 +79,9 @@ async fn main() -> pi_rpc::Result<()> {
     feature = "pi_1_5",
     feature = "pi_1_6",
     feature = "pi_1_7",
-    feature = "pi_1_8"
+    feature = "pi_1_8",
+    feature = "pi_1_9",
+    feature = "pi_1_10"
 ))]
 async fn run<P: PiProtocol>(
     client: PiClient<P>,

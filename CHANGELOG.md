@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 — 2026-12-18
+
+- Add independent Pi 1.9 and Pi 1.10.0 protocol profiles, enabled by default alongside Pi17 and Pi18. Exact version locks and the previous explicit 1.8.0 range remain bounded.
+- Automatic connections and processes can return the new `V1_9` and `V1_10` variants. Code with a wildcard arm still compiles; handle the new variants if they should be accepted.
+- Preserve the existing command/event and native v3 schemas, including open model metadata. No Bolt Message ID extension or Gateway change is included.
+
 ## 0.4.1 — 2026-12-16
 
 - Stream native v3 JSONL sessions with `SessionFileWriter`: write entries one at a time without retaining earlier payloads or a full encoded file.

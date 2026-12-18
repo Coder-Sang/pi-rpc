@@ -3,7 +3,9 @@
     feature = "pi_1_4",
     feature = "pi_1_6",
     feature = "pi_1_7",
-    feature = "pi_1_8"
+    feature = "pi_1_8",
+    feature = "pi_1_9",
+    feature = "pi_1_10"
 ))]
 #[path = "support/file_input.rs"]
 mod file_input;
@@ -17,7 +19,9 @@ async fn local_pi_accepts_file_input_without_a_model_call() {
         feature = "pi_1_4",
         feature = "pi_1_6",
         feature = "pi_1_7",
-        feature = "pi_1_8"
+        feature = "pi_1_8",
+        feature = "pi_1_9",
+        feature = "pi_1_10"
     ))]
     macro_rules! run {
         ($profile:ty, $module:ident) => {
@@ -41,6 +45,10 @@ async fn local_pi_accepts_file_input_without_a_model_call() {
         "1.7.0" => run!(pi_rpc::Pi17, v1_7),
         #[cfg(feature = "pi_1_8")]
         "1.8.0" => run!(pi_rpc::Pi18, v1_8),
+        #[cfg(feature = "pi_1_9")]
+        "1.9.0" | "1.9.1" => run!(pi_rpc::Pi19, v1_9),
+        #[cfg(feature = "pi_1_10")]
+        "1.10.0" => run!(pi_rpc::Pi110, v1_10),
         _ => panic!(
             "unsupported or disabled test fixture version {expected}; enable the matching Pi protocol feature"
         ),
@@ -51,7 +59,9 @@ async fn local_pi_accepts_file_input_without_a_model_call() {
     feature = "pi_1_4",
     feature = "pi_1_6",
     feature = "pi_1_7",
-    feature = "pi_1_8"
+    feature = "pi_1_8",
+    feature = "pi_1_9",
+    feature = "pi_1_10"
 ))]
 mod harness {
     use super::file_input::{file_image, make_input};

@@ -312,3 +312,26 @@ fn pi_1_4_compat_fields_remain_open_and_lossless_across_model_responses() {
         }
     }
 }
+
+#[test]
+fn pi_1_9_google_interactions_and_model_order_metadata_remain_lossless() {
+    let model = json!({
+        "id": "example-model",
+        "name": "Example",
+        "api": "google-interactions",
+        "provider": "google-ai-ultra",
+        "rank": -10,
+        "label": "preset"
+    });
+    let record = decode_record(json!({
+        "type": "response",
+        "command": "get_available_models",
+        "success": true,
+        "data": { "models": [model.clone()] }
+    }))
+    .unwrap();
+    let Record::Response(response) = record else {
+        panic!("expected model response");
+    };
+    assert_eq!(response.decode::<Models>().unwrap().models, vec![model]);
+}

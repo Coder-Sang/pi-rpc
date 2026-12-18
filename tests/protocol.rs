@@ -5,7 +5,9 @@
     feature = "pi_1_5",
     feature = "pi_1_6",
     feature = "pi_1_7",
-    feature = "pi_1_8"
+    feature = "pi_1_8",
+    feature = "pi_1_9",
+    feature = "pi_1_10"
 ))]
 macro_rules! protocol_suite {
     ($module:ident, $profile:ident, $version:literal) => {
@@ -60,3 +62,7 @@ protocol_suite!(v1_6, Pi16, "1.6.0");
 protocol_suite!(v1_7, Pi17, "1.7.0");
 #[cfg(feature = "pi_1_8")]
 protocol_suite!(v1_8, Pi18, "1.8.0");
+#[cfg(feature = "pi_1_9")]
+protocol_suite!(v1_9, Pi19, "1.9.0");
+#[cfg(feature = "pi_1_10")]
+protocol_suite!(v1_10, Pi110, "1.10.0");

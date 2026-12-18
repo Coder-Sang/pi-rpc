@@ -318,8 +318,8 @@ class PackageChecks(unittest.TestCase):
                     b'categories=["asynchronous","api-bindings"]\n'
                     b'exclude=["/.github/"]\n'
                     b'[package.metadata.docs.rs]\nall-features=true\n'
-                    b'[features]\ndefault=["subprocess","pi_1_7","pi_1_8"]\n'
-                    b'subprocess=["tokio/process"]\nsession_file=[]\npi_1_3=[]\npi_1_4=[]\npi_1_5=[]\npi_1_6=[]\npi_1_7=[]\npi_1_8=[]\n')
+                    b'[features]\ndefault=["subprocess","pi_1_7","pi_1_8","pi_1_9","pi_1_10"]\n'
+                    b'subprocess=["tokio/process"]\nsession_file=[]\npi_1_3=[]\npi_1_4=[]\npi_1_5=[]\npi_1_6=[]\npi_1_7=[]\npi_1_8=[]\npi_1_9=[]\npi_1_10=[]\n')
         self.files.update({"Cargo.toml": manifest, "Cargo.toml.orig": manifest,
                            ".gitignore": (ROOT / ".gitignore").read_bytes(),
                            "LICENSE": (ROOT / "LICENSE").read_bytes(),

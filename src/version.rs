@@ -50,7 +50,7 @@ pub(crate) fn probe_version(output: &str) -> Option<&str> {
 }
 
 pub(crate) fn is_supported(value: &str) -> bool {
-    parse(value).is_some_and(|version| ([1, 3, 0]..=[1, 8, 0]).contains(&version))
+    parse(value).is_some_and(|version| ([1, 3, 0]..=[1, 10, 0]).contains(&version))
 }
 
 pub(crate) fn minor(value: &str) -> Option<u64> {
@@ -65,7 +65,9 @@ pub(crate) fn enabled(value: &str) -> crate::Result<()> {
         feature = "pi_1_5",
         feature = "pi_1_6",
         feature = "pi_1_7",
-        feature = "pi_1_8"
+        feature = "pi_1_8",
+        feature = "pi_1_9",
+        feature = "pi_1_10"
     )) {
         return Err(crate::Error::NoProtocolEnabled);
     }
@@ -76,6 +78,8 @@ pub(crate) fn enabled(value: &str) -> crate::Result<()> {
         6 => (cfg!(feature = "pi_1_6"), "pi_1_6"),
         7 => (cfg!(feature = "pi_1_7"), "pi_1_7"),
         8 => (cfg!(feature = "pi_1_8"), "pi_1_8"),
+        9 => (cfg!(feature = "pi_1_9"), "pi_1_9"),
+        10 => (cfg!(feature = "pi_1_10"), "pi_1_10"),
         _ => unreachable!("supported minor"),
     };
     if enabled {
@@ -108,6 +112,8 @@ impl<'a> Expectation<'a> {
             Ok(Self::Through([1, 5, 0]))
         } else if value == ">=1.3.0, <=1.5.2" {
             Ok(Self::Through([1, 5, 2]))
+        } else if value == ">=1.3.0, <=1.8.0" {
+            Ok(Self::Through([1, 8, 0]))
         } else if is_supported(value) {
             Ok(Self::Exact(value))
         } else {
@@ -260,11 +266,14 @@ mod tests {
             "1.6.1",
             "1.7.0",
             "1.8.0",
+            "1.9.0",
+            "1.9.1",
+            "1.10.0",
         ] {
             assert!(is_supported(value), "{value}");
         }
         for value in [
-            "0.99.2", "1.1.0", "1.2.999", "1.8.1", "1.9.0", "1.8.10", "1.10.0", "2.0.0",
+            "0.99.2", "1.1.0", "1.2.999", "1.10.1", "1.10.10", "1.11.0", "2.0.0",
         ] {
             assert!(!is_supported(value), "{value}");
         }
@@ -313,7 +322,7 @@ mod tests {
             assert!(exact.matches(version));
             assert!(!exact.matches("1.3.9"));
         }
-        for version in ["1.2.10", "1.8.1", "1.5.0-rc.1", "1.5.0+build"] {
+        for version in ["1.2.10", "1.10.1", "1.5.0-rc.1", "1.5.0+build"] {
             assert!(!range.matches(version));
             assert!(Expectation::new(version).is_err());
         }
@@ -341,6 +350,10 @@ mod tests {
     #[cfg(feature = "subprocess")]
     #[test]
     fn legacy_ranges_keep_their_original_upper_bounds() {
+        let through_1_8 = Expectation::new(">=1.3.0, <=1.8.0").unwrap();
+        assert!(through_1_8.matches("1.8.0"));
+        assert!(!through_1_8.matches("1.8.1"));
+        assert!(!through_1_8.matches("1.10.0"));
         assert!(Expectation::new(">=1.1.0, <=1.2.0").is_err());
         let through_1_3 = Expectation::new(">=1.1.0, <=1.3.0").unwrap();
         let through_1_4 = Expectation::new(">=1.1.0, <=1.4.0").unwrap();

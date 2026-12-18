@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
-PROTOCOLS = tuple(f"pi_1_{minor}" for minor in range(3, 9))
+PROTOCOLS = tuple(f"pi_1_{minor}" for minor in range(3, 11))
 MODES = ("subprocess", "session_file")
 
 
@@ -68,7 +68,8 @@ source "$0" "$@"
     def assert_matrix(self, calls, clippy):
         legacy = [tuple(name for name, enabled in zip(PROTOCOLS[:3], bits) if enabled)
                   for bits in itertools.product((False, True), repeat=3)]
-        profiles = [*legacy, *((name,) for name in PROTOCOLS[3:]), PROTOCOLS[3:], PROTOCOLS]
+        profiles = [*legacy, *((name,) for name in PROTOCOLS[3:]),
+                    PROTOCOLS[3:6], PROTOCOLS[:6], PROTOCOLS[6:], PROTOCOLS]
         expected = {frozenset((*profile, *(name for name, enabled in zip(MODES, bits) if enabled)))
                     for profile in profiles for bits in itertools.product((False, True), repeat=len(MODES))}
         selected = {kind: [] for kind in ("check", "test", "clippy")}

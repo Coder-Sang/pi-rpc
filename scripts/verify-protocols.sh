@@ -13,14 +13,14 @@ python_command=python3
 if ! command -v "$python_command" >/dev/null 2>&1; then
   python_command=python
 fi
-feature_names=(pi_1_3 pi_1_4 pi_1_5 pi_1_6 pi_1_7 pi_1_8 subprocess session_file)
+feature_names=(pi_1_3 pi_1_4 pi_1_5 pi_1_6 pi_1_7 pi_1_8 pi_1_9 pi_1_10 subprocess session_file)
 # Retain the complete previous matrix. Exercise each additional profile alone,
-# the three new profiles together, and all profiles together.
-for profiles in 0 1 2 3 4 5 6 7 8 16 32 56 63; do
+# add the new pair together, and retain both old and expanded all-profile rows.
+for profiles in 0 1 2 3 4 5 6 7 8 16 32 56 63 64 128 192 255; do
   for ((transport = 0; transport < 4; transport++)); do
-    mask=$(( profiles | (transport << 6) ))
+    mask=$(( profiles | (transport << 8) ))
     features=
-    for ((offset = 0; offset < 8; offset++)); do
+    for ((offset = 0; offset < 10; offset++)); do
       if (( mask & (1 << offset) )); then
         features="${features:+$features,}${feature_names[offset]}"
       fi
@@ -34,7 +34,7 @@ for profiles in 0 1 2 3 4 5 6 7 8 16 32 56 63; do
     if "$strict_clippy"; then
       cargo clippy "${flags[@]}" --all-targets -- -D warnings
     fi
-    if (( (mask & 63) == 0 )); then
+    if (( (mask & 255) == 0 )); then
       # Codec/native-file utilities must work without any protocol profile.
       cargo test "${flags[@]}"
     else
