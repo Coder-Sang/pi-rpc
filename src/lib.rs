@@ -94,5 +94,8 @@ pub enum Error {
     },
     #[error("no Pi protocol feature is enabled")]
     NoProtocolEnabled,
+    #[cfg(feature = "bolt_message_id")]
+    #[error("runtime capability {0} has not been confirmed by the caller")]
+    MissingCapability(&'static str),
 }
 pub type Result<T> = std::result::Result<T, Error>;

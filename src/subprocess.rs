@@ -190,9 +190,7 @@ impl<P: PiProtocol> PiProcess<P> {
         actual_version: &str,
         source: VersionSource,
     ) -> Result<(PiClient<P>, PiEvents<P>, Self)> {
-        if !P::matches_version(actual_version) {
-            return Err(Error::Version);
-        }
+        options.connection.check_profile::<P>(actual_version)?;
         let mut child = base_command(&options)
             .args(&options.args)
             .args(["--mode", "rpc"])

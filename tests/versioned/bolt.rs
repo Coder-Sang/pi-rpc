@@ -193,10 +193,17 @@ async fn auto_bolt_probe_keeps_legacy_upper_bounds() {
 
 #[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
 macro_rules! typed_bolt_cases {
-    ($module:ident, $profile:ident, $version:literal, $patch:literal, $other:literal, $legacy:literal) => {
+    ($module:ident, $profile:ident, $version:literal, $patch:literal, $other:literal, $legacy:literal $(, $bolt:literal)?) => {
         mod $module {
             use super::*;
             type Process = PiProcess<pi_rpc::$profile>;
+            $(
+                fn prepare(version: &str, forbidden: bool, mode: &str) -> (tempfile::TempDir, ProcessOptions) {
+                    let (root, mut options) = super::prepare(version, forbidden, mode);
+                    options.connection.bolt_message_id_v1 = $bolt;
+                    (root, options)
+                }
+            )?
 
             #[tokio::test]
             async fn typed_bolt_probe_uses_pi_expectations_and_profile() {
@@ -306,7 +313,8 @@ typed_bolt_cases!(
     "1.5.0",
     "1.5.0",
     "1.4.0",
-    ">=1.3.0, <=1.5.0"
+    ">=1.3.0, <=1.5.0",
+    true
 );
 
 #[cfg(any(feature = "pi_1_3", feature = "pi_1_4"))]

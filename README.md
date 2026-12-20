@@ -18,7 +18,7 @@ Version **0.5.0** adds Pi 1.9 and 1.10 support. See the [0.5 migration notes](ht
 ## Git-only Pi-Bolt variant
 
 `0.5.0-bolt.1` is based on the published 0.5.0. It adds the opt-in
-`bolt_message_id` feature for reviewed Pi-Bolt fork bases 1.5.0 and 1.5.2.
+`bolt_message_id` feature for explicitly declared tracking-v1 capable runtimes, composed with the selected Pi profile.
 This fork variant is not published to crates.io. Defaults remain `subprocess`,
 `pi_1_7`, `pi_1_8`, `pi_1_9`, and `pi_1_10`. See the [Message ID guide](docs/bolt-message-id.md)
 for a local path dependency and the submission API.

@@ -1,16 +1,17 @@
 //! Opt-in input tracking from Coder-Sang/Pi-Bolt, not official Pi/Bolt capability detection.
 //!
-//! The latest reviewed fork is bolt-v1.2.1 at SOURCE_COMMIT, based on Pi 1.5.2.
+//! The v1 wire reference is bolt-v1.2.1 at SOURCE_COMMIT, based on Pi 1.5.2.
 //! The previously reviewed bolt-v1.1.1 on Pi 1.5.0 remains supported.
-//! Select BoltMessageIdV1 explicitly for a trusted extension-capable executable
-//! or Transport. Automatic dispatch continues to select official Pi profiles.
+//! Compose BoltMessageIdV1 with a base Pi profile and declare tracking-v1 support
+//! explicitly for a trusted executable or transport. Automatic dispatch continues
+//! to select official Pi profiles.
 //! IDs and batches describe input handoff, not assistant completion or idempotency.
 #![doc = include_str!("../../docs/bolt-message-id.md")]
 use super::{Pi15, PiProtocol, Response, Sealed, UiRequest, v1_5};
 use crate::{Error, Result, json};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use serde_json::Value;
-use std::{fmt, sync::Arc};
+use std::{fmt, marker::PhantomData, sync::Arc};
 
 /// Fixed source defining this extension, independently of the base Pi baseline.
 pub const SOURCE_COMMIT: &str = "23d01fa7449729b47bde039f0095f5f6732fb55e";
@@ -224,28 +225,31 @@ impl TryFrom<QueueWire> for QueueUpdate {
 }
 
 /// All queue updates use QueueUpdate, even before tracking is enabled.
-/// Other records keep the unmodified Pi15 event representation.
+/// Other records keep the selected base Pi event representation.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Event {
+pub enum Event<E = v1_5::Event> {
     QueueUpdate(QueueUpdate),
-    Pi(v1_5::Event),
+    Pi(E),
 }
 
-/// Explicitly selects the audited fork extension on Pi 1.5.0 or Pi 1.5.2.
-/// Version probing checks the base Pi release, not this capability.
-/// Official Pi15 patch support does not extend this fork's reviewed base.
+/// Adds tracking schema v1 to the selected base Pi protocol.
+/// Version checks are delegated to the base; the caller separately declares
+/// the runtime capability in [`crate::Config`]. The default base is Pi15.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BoltMessageIdV1;
-impl PiProtocol for BoltMessageIdV1 {
-    type Event = Event;
-    const MINOR: u64 = 5;
+pub struct BoltMessageIdV1<P: PiProtocol = Pi15>(PhantomData<P>);
+impl<P: PiProtocol> PiProtocol for BoltMessageIdV1<P> {
+    type Event = Event<P::Event>;
+    const MINOR: u64 = P::MINOR;
 
     fn matches_version(version: &str) -> bool {
-        matches!(version, "1.5.0" | "1.5.2") && crate::version::is_supported(version)
+        P::matches_version(version)
     }
 }
-impl Sealed for BoltMessageIdV1 {
+impl<P: PiProtocol> Sealed for BoltMessageIdV1<P> {
+    const REQUIRES_BOLT_MESSAGE_ID_V1: bool = true;
+
     fn validate_response(response: &Response) -> Result<()> {
+        <P as Sealed>::validate_response(response)?;
         if response.success
             && matches!(response.command.as_str(), "prompt" | "steer" | "follow_up")
             && let Some(id) = response
@@ -258,25 +262,25 @@ impl Sealed for BoltMessageIdV1 {
         }
         Ok(())
     }
-    fn known(value: &Value) -> Result<Event> {
+    fn known(value: &Value) -> Result<<Self as PiProtocol>::Event> {
         if value.get("type").and_then(Value::as_str) == Some("queue_update") {
             json::decode(value).map(Event::QueueUpdate)
         } else {
-            <Pi15 as Sealed>::known(value).map(Event::Pi)
+            <P as Sealed>::known(value).map(Event::Pi)
         }
     }
-    fn ui(request: UiRequest) -> Event {
-        Event::Pi(<Pi15 as Sealed>::ui(request))
+    fn ui(request: UiRequest) -> <Self as PiProtocol>::Event {
+        Event::Pi(<P as Sealed>::ui(request))
     }
-    fn unknown(value: Value) -> Event {
-        Event::Pi(<Pi15 as Sealed>::unknown(value))
+    fn unknown(value: Value) -> <Self as PiProtocol>::Event {
+        Event::Pi(<P as Sealed>::unknown(value))
     }
-    fn response(response: Response) -> Event {
-        Event::Pi(<Pi15 as Sealed>::response(response))
+    fn response(response: Response) -> <Self as PiProtocol>::Event {
+        Event::Pi(<P as Sealed>::response(response))
     }
-    fn ui_request(event: &Event) -> Option<&UiRequest> {
+    fn ui_request(event: &<Self as PiProtocol>::Event) -> Option<&UiRequest> {
         match event {
-            Event::Pi(event) => <Pi15 as Sealed>::ui_request(event),
+            Event::Pi(event) => <P as Sealed>::ui_request(event),
             Event::QueueUpdate(_) => None,
         }
     }

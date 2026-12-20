@@ -150,7 +150,7 @@ ready_event!(v1_9);
 #[cfg(feature = "pi_1_10")]
 ready_event!(v1_10);
 #[cfg(feature = "bolt_message_id")]
-impl ReadyEvent for pi_rpc::protocol::bolt_message_id_v1::Event {
+impl<E: ReadyEvent> ReadyEvent for pi_rpc::protocol::bolt_message_id_v1::Event<E> {
     fn pid(self) -> u32 {
         let Self::Pi(event) = self else {
             panic!("expected fake ready event")
@@ -446,10 +446,17 @@ async fn auto_invalid_expectations_reject_before_probing() {
 
 #[cfg(any(feature = "pi_1_3", feature = "pi_1_4", feature = "pi_1_5"))]
 macro_rules! process_cases {
-    ($module:ident, $profile:ident, $version:literal, $patch:literal, $other:literal, $legacy:literal) => {
+    ($module:ident, $profile:ident, $version:literal, $patch:literal, $other:literal, $legacy:literal $(, $bolt:literal)?) => {
         mod $module {
             use super::*;
             type Process = PiProcess<pi_rpc::$profile>;
+            $(
+                fn prepare(version: &str, forbidden: bool, mode: &str) -> (tempfile::TempDir, ProcessOptions) {
+                    let (root, mut options) = super::prepare(version, forbidden, mode);
+                    options.connection.bolt_message_id_v1 = $bolt;
+                    (root, options)
+                }
+            )?
             #[tokio::test]
             async fn exact_legacy_and_default_expectations_work_in_both_startup_modes() {
                 for version in [$version, $patch] {
@@ -669,7 +676,8 @@ process_cases!(
     "1.5.0",
     "1.5.2",
     "1.4.0",
-    ">=1.3.0, <=1.5.0"
+    ">=1.3.0, <=1.5.0",
+    true
 );
 
 #[cfg(any(feature = "pi_1_3", feature = "pi_1_4"))]
@@ -797,39 +805,50 @@ async fn pi15_patch_exact_locks_apply_to_declared_plain_and_decorated_startup() 
     }
 }
 
-#[cfg(feature = "bolt_message_id")]
+#[cfg(all(feature = "bolt_message_id", feature = "pi_1_10"))]
 #[tokio::test]
-async fn identified_profile_rejects_unreviewed_patch_bases_before_rpc_startup() {
-    for actual in [
-        "1.5.1", "1.5.3", "1.7.0", "1.8.0", "1.8.1", "1.9.0", "1.10.0", "1.10.1",
-    ] {
-        for expected in [pi_rpc::PI_VERSION_REQUIREMENT, actual] {
-            for mode in ["declared", "plain", "decorated"] {
-                let probed = mode != "declared";
-                let output = if mode == "decorated" {
-                    format!("{actual} (Pi-Bolt 9.10.11, linux-x64, JIT off)")
-                } else {
-                    actual.into()
-                };
-                let (_root, mut options) = prepare(&output, !probed, "normal");
-                let path = options.executable.clone();
-                options.expected_version = expected.into();
-                let result = if probed {
-                    PiProcess::<pi_rpc::BoltMessageIdV1>::spawn(options).await
-                } else {
-                    PiProcess::<pi_rpc::BoltMessageIdV1>::spawn_with_version(options, actual).await
-                };
+async fn pi110_bolt_process_requires_declaration_not_a_bolt_version_banner() {
+    type Base = pi_rpc::Pi110;
+    type Bolt = pi_rpc::BoltMessageIdV1<Base>;
+    for probed in [false, true] {
+        for declared_capability in [false, true] {
+            let (_root, mut options) = prepare(
+                "1.10.0 (Pi-Bolt 1.4.9, linux-x64-baseline, JIT off)",
+                !probed,
+                "normal",
+            );
+            let path = options.executable.clone();
+            options.connection.bolt_message_id_v1 = declared_capability;
+            let result = if probed {
+                PiProcess::<Bolt>::spawn(options).await
+            } else {
+                PiProcess::<Bolt>::spawn_with_version(options, "1.10.0").await
+            };
+            if declared_capability {
+                let (client, mut events, mut process) = result.unwrap();
+                assert_eq!(client.info().version(), "1.10.0");
+                ready(&mut events, &path).await; // must be wrapped Pi 1.10 event
+                process.terminate().await;
+            } else {
                 assert_eq!(
                     result.err(),
-                    Some(Error::Version),
-                    "{actual}, {expected}, {mode}"
+                    Some(Error::MissingCapability("bolt-message-id-v1"))
                 );
-                // Only an exact expectation outside the global supported range
-                // rejects before probing. The opt-in fork profile is checked
-                // on the actual version before RPC startup.
-                markers(&path, probed && expected != "1.10.1", false);
             }
+            markers(&path, probed, declared_capability);
         }
+        let (_root, options) = prepare("1.10.0", !probed, "normal");
+        let path = options.executable.clone();
+        let (_, mut events, mut plain) = if probed {
+            PiProcess::<Base>::spawn(options).await.unwrap()
+        } else {
+            PiProcess::<Base>::spawn_with_version(options, "1.10.0")
+                .await
+                .unwrap()
+        };
+        ready(&mut events, &path).await;
+        markers(&path, probed, true);
+        plain.terminate().await;
     }
 }
 
@@ -851,6 +870,7 @@ async fn identified_pi152_startup_preserves_exact_caps_and_drains_shutdown_echo(
                 "1.5.2"
             };
             let (_root, mut options) = prepare(output, !probed, "identified-shutdown");
+            options.connection.bolt_message_id_v1 = true;
             let path = options.executable.clone();
             options.expected_version = expected.into();
             let result = if probed {

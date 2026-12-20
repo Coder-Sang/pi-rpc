@@ -26,6 +26,9 @@ pub trait PiProtocol:
 }
 
 pub(crate) trait Sealed {
+    #[cfg(feature = "bolt_message_id")]
+    const REQUIRES_BOLT_MESSAGE_ID_V1: bool = false;
+
     fn validate_response(_response: &Response) -> Result<()> {
         Ok(())
     }

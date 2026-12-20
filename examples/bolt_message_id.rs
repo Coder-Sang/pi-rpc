@@ -10,7 +10,10 @@ async fn main() -> pi_rpc::Result<()> {
     let (read, write) = tokio::io::split(local);
     let (client, mut events, mut connection) = PiConnection::<BoltMessageIdV1>::connect(
         Transport::new(read, write, "1.5.2")?,
-        Config::default(),
+        Config {
+            bolt_message_id_v1: true,
+            ..Config::default()
+        },
     )?;
     let peer = tokio::spawn(async move {
         let (read, mut write) = tokio::io::split(remote);

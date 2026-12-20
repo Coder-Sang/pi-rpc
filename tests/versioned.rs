@@ -302,8 +302,12 @@ mod process;
 
 #[cfg(feature = "bolt_message_id")]
 #[tokio::test]
-async fn identified_profile_rejects_unreviewed_bases_before_transport_io() {
-    for version in ["1.3.0", "1.4.0", "1.5.1"] {
+async fn identified_profile_requires_capability_before_transport_io() {
+    for (version, expected) in [
+        ("1.4.0", Error::Version),
+        ("1.5.1", Error::MissingCapability("bolt-message-id-v1")),
+        ("1.5.2", Error::MissingCapability("bolt-message-id-v1")),
+    ] {
         let polls = Arc::new(AtomicUsize::new(0));
         let drops = Arc::new(AtomicUsize::new(0));
         let transport = Transport::new(
@@ -314,7 +318,7 @@ async fn identified_profile_rejects_unreviewed_bases_before_transport_io() {
         .unwrap();
         let result =
             pi_rpc::PiConnection::<pi_rpc::BoltMessageIdV1>::connect(transport, Config::default());
-        assert_eq!(result.err(), Some(Error::Version), "{version}");
+        assert_eq!(result.err(), Some(expected), "{version}");
         assert_eq!(polls.load(Ordering::SeqCst), 0);
         assert_eq!(drops.load(Ordering::SeqCst), 1);
     }

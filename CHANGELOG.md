@@ -3,7 +3,7 @@
 ## 0.5.0-bolt.1 (Git-only)
 
 - Port opt-in Bolt Message ID tracking from 0.4.1-bolt.1; exact ID echo and typed queue events remain runtime-only.
-- Preserve the official Pi 1.9 and 1.10.0 profiles and native session format. The extension still admits only reviewed Pi-Bolt bases 1.5.0 and 1.5.2.
+- Preserve the official Pi 1.9 and 1.10.0 profiles and native session format. Compose Message ID tracking with a selected Pi profile, without a separate version allowlist. Require an explicit tracking-v1 capability declaration for extension connections; ordinary connections are unchanged.
 - Off by default; `publish = false`.
 
 ## 0.5.0 — 2026-12-18

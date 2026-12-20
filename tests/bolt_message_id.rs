@@ -39,7 +39,11 @@ type Owner = PiConnection<BoltMessageIdV1>;
 fn connection(config: Config) -> (Client, Events, Owner, DuplexStream) {
     connection_for_version(config, "1.5.2")
 }
-fn connection_for_version(config: Config, version: &str) -> (Client, Events, Owner, DuplexStream) {
+fn connection_for_version(
+    mut config: Config,
+    version: &str,
+) -> (Client, Events, Owner, DuplexStream) {
+    config.bolt_message_id_v1 = true;
     let (local, peer) = tokio::io::duplex(4096);
     let (read, write) = tokio::io::split(local);
     let (client, events, owner) =
@@ -54,32 +58,33 @@ async fn bounded<F: std::future::Future>(future: F) -> F::Output {
 }
 
 #[test]
-fn extension_bases_require_individually_reviewed_forks() {
+fn extension_has_the_same_version_admission_as_its_base() {
     use pi_rpc::PiProtocol;
-    assert!(BoltMessageIdV1::matches_version("1.5.0"));
-    for version in ["1.5.0", "1.5.1", "1.5.2"] {
-        assert!(pi_rpc::Pi15::matches_version(version));
-        assert_eq!(
-            BoltMessageIdV1::matches_version(version),
-            matches!(version, "1.5.0" | "1.5.2")
-        );
-    }
     for version in [
         "1.3.0",
         "1.4.0",
-        "1.5.3",
+        "1.5.0",
+        "1.5.1",
+        "1.5.2",
         "1.5.10",
-        "1.6.0",
-        "1.7.0",
         "1.8.0",
+        "1.10.0",
+        "1.10.1",
         "01.5.0",
         "1.5.0 ",
         "1.5.0-rc.1",
         "1.5.0+build",
-        "1.5.0 (Pi-Bolt 1.1.1, linux-x64, JIT off)",
         "1.5.2 (Pi-Bolt 1.2.1, linux-x64, JIT off)",
     ] {
-        assert!(!BoltMessageIdV1::matches_version(version), "{version}");
+        assert_eq!(
+            <BoltMessageIdV1>::matches_version(version),
+            pi_rpc::Pi15::matches_version(version),
+        );
+        #[cfg(feature = "pi_1_10")]
+        assert_eq!(
+            BoltMessageIdV1::<pi_rpc::Pi110>::matches_version(version),
+            pi_rpc::Pi110::matches_version(version),
+        );
     }
 }
 

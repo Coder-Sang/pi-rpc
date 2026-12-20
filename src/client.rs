@@ -74,6 +74,10 @@ pub struct Config {
     pub close_timeout: Duration,
     /// Extension dialog policy. Default: [`UiPolicy::Cancel`].
     pub ui_policy: UiPolicy,
+    /// The caller has verified tracking schema v1 on this exact runtime.
+    /// A Pi/Bolt version string alone is not evidence of this capability.
+    #[cfg(feature = "bolt_message_id")]
+    pub bolt_message_id_v1: bool,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -88,10 +92,23 @@ impl Default for Config {
             command_timeout: Duration::from_secs(30),
             close_timeout: Duration::from_secs(5),
             ui_policy: UiPolicy::Cancel,
+            #[cfg(feature = "bolt_message_id")]
+            bolt_message_id_v1: false,
         }
     }
 }
 impl Config {
+    pub(crate) fn check_profile<P: PiProtocol>(&self, version: &str) -> Result<()> {
+        if !P::matches_version(version) {
+            return Err(Error::Version);
+        }
+        #[cfg(feature = "bolt_message_id")]
+        if P::REQUIRES_BOLT_MESSAGE_ID_V1 && !self.bolt_message_id_v1 {
+            return Err(Error::MissingCapability("bolt-message-id-v1"));
+        }
+        Ok(())
+    }
+
     fn validate(&self) -> Result<()> {
         let now = Instant::now();
         if now.checked_add(self.command_timeout).is_none()
@@ -197,9 +214,7 @@ impl<P: PiProtocol> PiConnection<P> {
         config: Config,
     ) -> Result<(PiClient<P>, PiEvents<P>, Self)> {
         config.validate()?;
-        if !P::matches_version(transport.info.version()) {
-            return Err(Error::Version);
-        }
+        config.check_profile::<P>(transport.info.version())?;
         let info = Arc::new(transport.info);
         let (terminal, terminal_rx) = watch::channel(None);
         let shared = Arc::new(Shared::new(config.clone(), terminal));

@@ -1,7 +1,7 @@
 //! Identified submissions reuse the ordinary command admission and writer.
 use super::PiClient;
 use crate::{
-    BoltMessageIdV1, CallOptions, Error, Result,
+    BoltMessageIdV1, CallOptions, Error, PiProtocol, Result,
     protocol::{
         Command, InputImage, PromptDisposition, QueuedInputDisposition, StreamingBehavior,
         UserInput,
@@ -10,7 +10,7 @@ use crate::{
 };
 use serde::de::DeserializeOwned;
 
-impl PiClient<BoltMessageIdV1> {
+impl<P: PiProtocol> PiClient<BoltMessageIdV1<P>> {
     /// Submit a caller ID. Acceptance is distinct from consumption or completion.
     pub fn prompt_with_message_id(
         &self,
@@ -141,13 +141,14 @@ mod tests {
     use std::{future::Future, task::Poll};
 
     fn fixture(
-        config: Config,
+        mut config: Config,
     ) -> (
         PiClient<BoltMessageIdV1>,
         crate::PiEvents<BoltMessageIdV1>,
         PiConnection<BoltMessageIdV1>,
         tokio::io::DuplexStream,
     ) {
+        config.bolt_message_id_v1 = true;
         let (local, peer) = tokio::io::duplex(1);
         let (r, w) = tokio::io::split(local);
         let (client, events, owner) =
